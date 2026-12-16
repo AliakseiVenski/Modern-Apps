@@ -220,6 +220,15 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val videoCodecMutable = MutableStateFlow(CodecSupport.defaultVideoCodec)
     val videoCodec = videoCodecMutable.asStateFlow()
 
+    /** Resolution the user picked; recording falls back down the ladder when the lens cannot stream it. */
+    internal val videoResolutionMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
+    val videoResolution = videoResolutionMutable.asStateFlow()
+
+    /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
+    internal val manualVideoBitrateMutable =
+        MutableStateFlow<Map<com.vayunmathur.camera.domain.VideoQualityTier, Int>>(emptyMap())
+    val manualVideoBitrate = manualVideoBitrateMutable.asStateFlow()
+
     internal val photoFormatMutable = MutableStateFlow(PhotoFormat.JPEG)
     val photoFormat = photoFormatMutable.asStateFlow()
 

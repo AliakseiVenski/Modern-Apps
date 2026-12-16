@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.test.core.app.ApplicationProvider
@@ -43,10 +44,13 @@ class CameraCovC2SettingsTest {
         val viewModel = vm()
         val backStack = NavBackStack<TestRoute>(arrayOf(TestRoute.Home))
         rule.setContent { SettingsPage(backStack, viewModel) }
+        rule.onNode(hasScrollAction()).performScrollToNode(
+            hasText(str(com.vayunmathur.camera.R.string.settings_mirror_front))
+        )
         rule.onNodeWithText(str(com.vayunmathur.camera.R.string.settings_mirror_front)).assertIsDisplayed()
         val mirrorBefore = viewModel.mirrorFront.value
         // Toggleable nodes are the switches; the first is Selfie mirroring.
-        rule.onAllNodes(isToggleable())[0].performClick()
+        rule.onAllNodes(isToggleable())[0].performScrollTo().performClick()
         assertEquals(!mirrorBefore, viewModel.mirrorFront.value)
     }
 
@@ -68,20 +72,17 @@ class CameraCovC2SettingsTest {
             rule.onAllNodesWithText("Camcorder", substring = true).fetchSemanticsNodes().isEmpty(),
             "Settings must not offer AudioSource-type choices",
         )
-        // No synthetic row: with no real devices the button shows the
-        // record-time system-route placeholder, and opening it offers no
-        // "Auto" (or any other synthetic) entry to pick.
-        assertTrue(
-            rule.onAllNodesWithText("Auto", substring = true).fetchSemanticsNodes().isEmpty(),
-            "Settings must not offer a synthetic Auto audio device",
-        )
+        // "Auto" also labels the bitrate slider's first stop, so compare
+        // against that baseline: opening the audio dropdown must add no "Auto".
+        val autoBaseline = rule.onAllNodesWithText("Auto", substring = true).fetchSemanticsNodes().size
         rule.onNodeWithText(
             str(com.vayunmathur.camera.R.string.settings_audio_input_device_unselected),
             substring = true,
         ).performClick()
         rule.waitForIdle()
-        assertTrue(
-            rule.onAllNodesWithText("Auto", substring = true).fetchSemanticsNodes().isEmpty(),
+        assertEquals(
+            autoBaseline,
+            rule.onAllNodesWithText("Auto", substring = true).fetchSemanticsNodes().size,
             "Audio dropdown must contain only real devices",
         )
         assertEquals(

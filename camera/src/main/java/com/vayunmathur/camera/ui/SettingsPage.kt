@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import com.vayunmathur.library.ui.AppScaffold
 import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.SettingsSwitchRow
-import com.vayunmathur.library.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +29,7 @@ import com.vayunmathur.camera.R
 import com.vayunmathur.camera.platform.CameraViewModel
 import com.vayunmathur.camera.platform.MotionPhotoDuration
 import com.vayunmathur.camera.platform.PhotoFormat
+import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
@@ -47,11 +45,10 @@ import com.vayunmathur.camera.data.setNoiseReductionEnabled
 import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
+import com.vayunmathur.camera.data.setVideoResolution
+import com.vayunmathur.camera.data.setManualVideoBitrate
 import com.vayunmathur.camera.data.updateLocation
 import com.vayunmathur.library.ui.DesktopMaxWidthContainer
-import com.vayunmathur.library.ui.IconFolder
-import com.vayunmathur.library.ui.OutlinedButton
-import com.vayunmathur.library.ui.TextButton
 import com.vayunmathur.library.ui.rememberMessenger
 import com.vayunmathur.library.ui.rememberPermissionRequest
 import com.vayunmathur.library.util.NavBackStack
@@ -61,6 +58,8 @@ import com.vayunmathur.library.util.NavKey
 fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewModel) {
     val locationEnabled by viewModel.locationEnabled.collectAsState()
     val videoCodec by viewModel.videoCodec.collectAsState()
+    val videoResolution by viewModel.videoResolution.collectAsState()
+    val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
     val photoFormat by viewModel.photoFormat.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
     val mirrorFront by viewModel.mirrorFront.collectAsState()
@@ -151,6 +150,10 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
             CameraSettingsContent(
                 saveTarget = saveTarget,
                 videoCodec = videoCodec,
+                videoResolution = videoResolution,
+                manualVideoBitrate = manualVideoBitrate,
+                onVideoResolutionChange = { viewModel.setVideoResolution(it) },
+                onManualVideoBitrateChange = { tier, mbps -> viewModel.setManualVideoBitrate(tier, mbps) },
                 audioInputDevice = effectiveAudioDevice,
                 audioInputDeviceOptions = audioDeviceOptions,
                 mirrorFront = mirrorFront,
@@ -217,6 +220,10 @@ internal fun CameraSettingsContent(
     onChooseFolder: () -> Unit,
     onResetSaveLocation: () -> Unit,
     onVideoCodecChange: (VideoCodec) -> Unit,
+    videoResolution: VideoQualityTier = VideoQualityTier.UHD,
+    manualVideoBitrate: Map<VideoQualityTier, Int> = emptyMap(),
+    onVideoResolutionChange: (VideoQualityTier) -> Unit = {},
+    onManualVideoBitrateChange: (VideoQualityTier, Int?) -> Unit = { _, _ -> },
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
     onMirrorFrontChange: (Boolean) -> Unit,
     onPhotoFormatChange: (PhotoFormat) -> Unit,
@@ -242,6 +249,12 @@ internal fun CameraSettingsContent(
             audioInputDeviceOptions = audioInputDeviceOptions,
             onVideoCodecChange = onVideoCodecChange,
             onAudioInputDeviceChange = onAudioInputDeviceChange,
+        )
+        CameraVideoSettings(
+            videoResolution = videoResolution,
+            manualBitrateMbps = manualVideoBitrate,
+            onVideoResolutionChange = onVideoResolutionChange,
+            onManualBitrateChange = onManualVideoBitrateChange,
         )
 
         SettingsSection(title = stringResource(R.string.settings_mirror_front)) {
@@ -272,71 +285,6 @@ internal fun CameraSettingsContent(
                 checked = locationEnabled,
                 onCheckedChange = onLocationEnabledChange,
             )
-        }
-    }
-}
-
-@Composable
-private fun SaveLocationSection(
-    saveTarget: SaveTarget,
-    onChooseFolder: () -> Unit,
-    onReset: () -> Unit,
-) {
-    val context = LocalContext.current
-    var folderName by remember { mutableStateOf<String?>(null) }
-    val treeUri = (saveTarget as? SaveTarget.SafTree)?.treeUri
-    LaunchedEffect(treeUri) {
-        folderName = treeUri?.let {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { SafDocuments.displayName(context.contentResolver, it) }.getOrNull()
-            }
-        }
-    }
-    SettingsSection(title = stringResource(R.string.settings_save_location)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                IconFolder()
-                Text(
-                    folderName ?: stringResource(R.string.settings_save_location_default),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = onChooseFolder,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 4.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_save_location_choose),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                TextButton(
-                    onClick = onReset,
-                    enabled = treeUri != null,
-                    modifier = Modifier.padding(start = 4.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_save_location_reset),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
         }
     }
 }

@@ -61,6 +61,12 @@
 
     <!-- SettingsPage: section header for video codec selection -->
     <string name="settings_video_codec">Video codec</string>
+    <string name="settings_video_resolution">Resolution</string>
+    <string name="video_resolution_uhd">4K</string>
+    <string name="video_resolution_fhd">FHD</string>
+    <string name="settings_video_bitrate">Bitrate</string>
+    <!-- Manual video bitrate value in megabits per second, e.g. "30 Mbps" -->
+    <string name="video_bitrate_mbps"><xliff:g id="mbps" example="30">%1$d</xliff:g> Mbps</string>
     <!-- Video codec option label: H.264 / AVC -->
     <string name="codec_avc_label">H.264 / AVC</string>
     <!-- Video codec description: most compatible, explain compatibility trade-off -->

@@ -168,6 +168,57 @@ class MetadataPreviews {
             }
         }
     }
+
+    @PreviewTest
+    @Preview(name = "translate-settings-full", device = "spec:width=411dp,height=2600dp", group = "translate")
+    @Composable
+    fun PreviewSettingsFull() {
+        DynamicTheme(darkTheme = true) {
+            AppScaffold(
+                title = stringResource(R.string.settings),
+                onNavigateBack = {},
+            ) { padding ->
+                DesktopMaxWidthContainer(modifier = Modifier.padding(padding)) {
+                    CameraSettingsContent(
+                        saveTarget = SaveTarget.MediaStoreDefault,
+                        videoCodec = VideoCodec.AVC,
+                        audioInputDevice = FIXTURE_AUDIO_DEVICE,
+                        audioInputDeviceOptions = listOf(FIXTURE_AUDIO_DEVICE_OPTION),
+                        mirrorFront = true,
+                        photoFormat = PhotoFormat.JPEG,
+                        noiseReductionEnabled = true,
+                        edgeSharpeningEnabled = true,
+                        motionPhotoDuration = MotionPhotoDuration.THREE,
+                        locationEnabled = true,
+                        onChooseFolder = {},
+                        onResetSaveLocation = {},
+                        onVideoCodecChange = {},
+                        onAudioInputDeviceChange = {},
+                        onMirrorFrontChange = {},
+                        onPhotoFormatChange = {},
+                        onNoiseReductionChange = {},
+                        onEdgeSharpeningChange = {},
+                        onMotionDurationChange = {},
+                        onLocationEnabledChange = {},
+                    )
+                }
+            }
+        }
+    }
+
+    @PreviewTest
+    @Preview(name = "translate-video-bitrate", device = PHONE, group = "translate")
+    @Composable
+    fun PreviewVideoBitrate() {
+        DynamicTheme(darkTheme = true) {
+            CameraVideoSettings(
+                videoResolution = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+                manualBitrateMbps = mapOf(com.vayunmathur.camera.domain.VideoQualityTier.UHD to 30),
+                onVideoResolutionChange = {},
+                onManualBitrateChange = { _, _ -> },
+            )
+        }
+    }
 }
 
 /** The one fixture microphone: a literal built-in mic, selected in the picker. */

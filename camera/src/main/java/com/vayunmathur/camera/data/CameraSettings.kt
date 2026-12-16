@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
+import com.vayunmathur.camera.domain.ManualVideoBitrate
+import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.platform.CameraViewModel
 import com.vayunmathur.camera.platform.CodecSupport
 import com.vayunmathur.camera.platform.FlashMode
@@ -44,6 +46,14 @@ private fun CameraViewModel.loadCaptureSettings() {
             CodecSupport.defaultVideoCodec
         }
     }
+    ds.getString("camera_video_resolution")?.let {
+        runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
+    }
+    manualVideoBitrateMutable.value = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD).mapNotNull { tier ->
+        ds.getString(manualBitrateKey(tier))?.toIntOrNull()?.let { mbps ->
+            ManualVideoBitrate.rangeMbps(tier)?.let { tier to mbps.coerceIn(it) }
+        }
+    }.toMap()
     ds.getString("camera_photo_format")?.let {
         runCatching { photoFormatMutable.value = PhotoFormat.valueOf(it) }
     }
@@ -194,6 +204,24 @@ fun CameraViewModel.setVideoCodec(codec: VideoCodec) {
     videoCodecMutable.value = codec
     viewModelScope.launch { ds.setString("camera_video_codec", codec.name) }
 }
+
+fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {
+    videoResolutionMutable.value = tier
+    viewModelScope.launch { ds.setString("camera_video_resolution", tier.name) }
+}
+
+/** [mbps] null restores Auto for [tier]. */
+fun CameraViewModel.setManualVideoBitrate(tier: VideoQualityTier, mbps: Int?) {
+    val key = manualBitrateKey(tier)
+    manualVideoBitrateMutable.value = manualVideoBitrateMutable.value.toMutableMap().apply {
+        if (mbps == null) remove(tier) else put(tier, mbps)
+    }
+    viewModelScope.launch {
+        if (mbps == null) ds.removeKeys(listOf(key)) else ds.setString(key, mbps.toString())
+    }
+}
+
+private fun manualBitrateKey(tier: VideoQualityTier) = "camera_video_bitrate_${tier.name}"
 
 /**
  * The single Motion Photo setting (issue #712): [MotionPhotoDuration.OFF]

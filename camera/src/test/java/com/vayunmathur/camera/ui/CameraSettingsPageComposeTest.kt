@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.vayunmathur.camera.platform.CameraViewModel
@@ -32,6 +33,9 @@ class CameraSettingsPageComposeTest {
         val viewModel = vm()
         rule.setContent { SettingsPage(backStack, viewModel) }
         rule.onNodeWithText("Settings").assertIsDisplayed()
+        rule.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(
+            androidx.compose.ui.test.hasText("Selfie mirroring")
+        )
         rule.onNodeWithText("Selfie mirroring").assertIsDisplayed()
         assertEquals("settings", viewModel.foregroundRoute)
     }

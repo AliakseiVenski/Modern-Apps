@@ -141,12 +141,13 @@ internal fun CameraViewModel.startRecording() {
     }
     val privateSizes = snapshot0?.streamConfig
         ?.sizesFor(android.graphics.ImageFormat.PRIVATE).orEmpty()
-    val tier = listOf(
+    val ladder = listOf(
         com.vayunmathur.camera.domain.VideoQualityTier.UHD,
         com.vayunmathur.camera.domain.VideoQualityTier.FHD,
         com.vayunmathur.camera.domain.VideoQualityTier.HD,
         com.vayunmathur.camera.domain.VideoQualityTier.SD,
-    ).firstOrNull { candidate ->
+    )
+    val tier = ladder.drop(ladder.indexOf(videoResolutionMutable.value)).firstOrNull { candidate ->
         (privateSizes.isEmpty() || privateSizes.any {
             it.width == candidate.width && it.height == candidate.height
         }) && CodecSupport.supportsVideoBitrate(
@@ -155,7 +156,12 @@ internal fun CameraViewModel.startRecording() {
     } ?: com.vayunmathur.camera.domain.VideoQualityTier.FHD
     boundVideoQualityTier = tier
 
-    val decision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc)
+    val manualMbps = manualVideoBitrateMutable.value[tier]
+    val autoDecision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc)
+    val decision = manualMbps?.let {
+        com.vayunmathur.camera.domain.ManualVideoBitrate.applyTo(autoDecision, it)
+    } ?: autoDecision
+    lastAdaptiveBitrateDecision = decision
     boundVideoBitrateBps = decision.bitrateBps
     if (decision.forcedReduction) {
         // The one user-visible adaptive note, and only for a forced cut:
@@ -206,7 +212,7 @@ internal fun CameraViewModel.startRecording() {
         // video keeps that framing instead of snapping back to 1x.
         zoomRatio = effectiveZoomRatioForMode(recordingMode, zoomRatioMutable.value),
     )
-    val controller = com.vayunmathur.camera.domain.LiveBitrateController(decision)
+    val controller = com.vayunmathur.camera.domain.LiveBitrateController(decision, fixed = manualMbps != null)
     val engine = Camera2VideoRecordingEngine(
         context = app,
         config = config,
