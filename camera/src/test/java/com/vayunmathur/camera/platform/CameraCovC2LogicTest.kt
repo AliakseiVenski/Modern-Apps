@@ -88,7 +88,7 @@ class CameraCovC2LogicTest {
         assertFalse(v.videoSnapshotSupported.value); assertFalse(v.focusLocked.value)
     }
 
-    @Test fun zoomLevelsFollowRange() { val v=vm(); v.updateZoomLevels(0.5f,8f); assertTrue(v.availableZoomLevels.value.map{it.second}.containsAll(listOf(0.5f,1f,2f,5f))); v.updateZoomLevels(1f,1f); assertEquals(listOf("1x" to 1f), v.availableZoomLevels.value) }
+    @Test fun zoomLevelsFollowRange() { val v=vm(); v.updateZoomLevels(0.5f,8f); assertTrue(v.availableZoomLevels.value.map{it.second}.containsAll(listOf(0.5f,1f,3f))); v.updateZoomLevels(1f,1f); assertEquals(listOf("1x" to 1f), v.availableZoomLevels.value) }
     @Test fun facingAndFlashResolution() { val v=vm(); assertEquals(com.vayunmathur.camera.domain.LensFacing.BACK, v.currentLensFacing()); assertNotNull(v.currentFlashResolution()) }
 
 }

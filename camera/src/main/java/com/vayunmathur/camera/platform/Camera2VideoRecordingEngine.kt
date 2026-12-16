@@ -109,6 +109,7 @@ class Camera2VideoRecordingEngine(
     private val onError: (Exception) -> Unit,
     private val displayRotationDegrees: () -> Int = { 0 },
     private val wearPreviewTapProvider: () -> ((com.vayunmathur.camera.platform.camera2.AnalysisFrame) -> Unit)? = { null },
+    private val resultCallback: CameraCaptureSession.CaptureCallback? = null,
 ) : VideoRecordingEngine {
     private var cameraThread: HandlerThread? = null
     private var cameraHandler: Handler? = null
@@ -455,7 +456,7 @@ class Camera2VideoRecordingEngine(
                 set(CaptureRequest.SCALER_CROP_REGION, zoomParams.cropRegion.toRect())
             }
         }.build()
-        session.setRepeatingRequest(request, null, cameraHandler)
+        session.setRepeatingRequest(request, resultCallback, cameraHandler)
     }
 
     /** Every 2 s: ask the controller, apply via encoder parameters when it moves. */

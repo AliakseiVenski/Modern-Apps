@@ -224,6 +224,10 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val videoResolutionMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
     val videoResolution = videoResolutionMutable.asStateFlow()
 
+    /** Regular-video frame rate: 60 or 30. Falls back to 30 when the lens or encoder cannot take 60. */
+    internal val videoFrameRateMutable = MutableStateFlow(30)
+    val videoFrameRate = videoFrameRateMutable.asStateFlow()
+
     /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
     internal val manualVideoBitrateMutable =
         MutableStateFlow<Map<com.vayunmathur.camera.domain.VideoQualityTier, Int>>(emptyMap())
@@ -390,6 +394,12 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     // half-manual exposure (only ISO or only shutter set) can seed the other from the auto value.
     @Volatile internal var lastAeIso: Int? = null
     @Volatile internal var lastAeExposureNanos: Long? = null
+    @Volatile internal var lastFocalLengthMm: Float? = null
+
+    internal val frameRateMeter = FrameRateMeter()
+
+    internal val debugOverlayMutable = MutableStateFlow(false)
+    val debugOverlayEnabled = debugOverlayMutable.asStateFlow()
 
     // Last CONTROL_AE_STATE reported by the preview stream (CameraMetadata.CONTROL_AE_STATE_*),
     // or null before the first result. The ZSL capture gate (CameraPhotoCapture.kt) reads it:
@@ -407,6 +417,8 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
             result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)?.let { lastAeIso = it }
             result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastAeExposureNanos = it }
             result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE)?.let { lastAeState = it }
+            result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH)?.let { lastFocalLengthMm = it }
+            frameRateMeter.onFrame(System.nanoTime())
         }
     }
 
@@ -687,6 +699,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
 
     // Startup sequencing lives in CameraViewModelStartup.kt as an extension.
     init {
+        com.vayunmathur.camera.platform.camera2.CameraPreviewTap.listener = aeSnapshotCallback
         runStartupSequence()
     }
 

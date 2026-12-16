@@ -147,17 +147,29 @@ internal fun CameraViewModel.startRecording() {
         com.vayunmathur.camera.domain.VideoQualityTier.HD,
         com.vayunmathur.camera.domain.VideoQualityTier.SD,
     )
+    // 60 fps only when the lens pins that exact AE range and the encoder takes it at this size.
+    val lensTakes60 = snapshot0?.aeTargetFpsRanges?.contains(android.util.Range(60, 60)) == true
+    fun fpsFor(t: com.vayunmathur.camera.domain.VideoQualityTier) =
+        if (videoFrameRateMutable.value == 60 && lensTakes60 &&
+            CodecSupport.supportsVideoFrameRate(mime, t.width, t.height, 60)
+        ) 60 else 30
     val tier = ladder.drop(ladder.indexOf(videoResolutionMutable.value)).firstOrNull { candidate ->
         (privateSizes.isEmpty() || privateSizes.any {
             it.width == candidate.width && it.height == candidate.height
         }) && CodecSupport.supportsVideoBitrate(
-            mime, candidate.width, candidate.height, 30, candidate.baseBitrateBps
+            mime, candidate.width, candidate.height, fpsFor(candidate), candidate.baseBitrateBps
         )
     } ?: com.vayunmathur.camera.domain.VideoQualityTier.FHD
     boundVideoQualityTier = tier
+    val fps = fpsFor(tier)
+    if (videoFrameRateMutable.value == 60 && fps == 30) {
+        com.vayunmathur.library.util.AppMessages.show(
+            app.getString(com.vayunmathur.camera.R.string.video_frame_rate_fallback)
+        )
+    }
 
     val manualMbps = manualVideoBitrateMutable.value[tier]
-    val autoDecision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc)
+    val autoDecision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc, fps = fps)
     val decision = manualMbps?.let {
         com.vayunmathur.camera.domain.ManualVideoBitrate.applyTo(autoDecision, it)
     } ?: autoDecision
@@ -196,7 +208,7 @@ internal fun CameraViewModel.startRecording() {
     val config = CustomRecordingConfig(
         width = tier.width,
         height = tier.height,
-        fps = 30,
+        fps = fps,
         videoMime = mime,
         audioEnabled = audioEnabled,
         // Physical mic from the bind-time snapshot (held during a take).
@@ -222,6 +234,7 @@ internal fun CameraViewModel.startRecording() {
         onError = { e -> onVideoEngineError(e) },
         displayRotationDegrees = { captureDisplayRotationDegrees },
         wearPreviewTapProvider = { wearPreviewTap },
+        resultCallback = aeSnapshotCallback,
     )
     // Tear down any prior preview/capture state BEFORE populating
     // camera2RecordingState: teardownSession() stops an existing engine
@@ -245,6 +258,8 @@ internal fun CameraViewModel.startRecording() {
             minOf(tier.width, RECORDING_PREVIEW_MAX_WIDTH),
             minOf(tier.height, RECORDING_PREVIEW_MAX_HEIGHT),
         )
+    camera2RecordingState.previewSensorOrientation = snapshot0?.sensorOrientationDegrees ?: 0
+    camera2RecordingState.previewLensFacing = snapshot0?.lensFacing
     camera2RecordingState.startPending = true
     camera2RecordingState.startLaunched = false
     camera2RecordingMutable.value = true

@@ -20,6 +20,10 @@ fun CameraViewModel.noteCamera2BindRequested() {
     }
 }
 
+internal fun CameraViewModel.refreshGalleryThumbnail() {
+    viewModelScope.launch { _galleryThumbnail.value = loadThumbnail(lastCaptureUriMutable.value) }
+}
+
 /**
  * Runs the ViewModel's startup sequence: seed first, persisted settings
  * second, and every CameraX-dependent probe in the background so the

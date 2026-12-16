@@ -11,7 +11,9 @@ import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
 import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.domain.VideoQualityTier
+import com.vayunmathur.camera.platform.CameraMode
 import com.vayunmathur.camera.platform.CameraViewModel
+import com.vayunmathur.camera.platform.isBackCameraOnly
 import com.vayunmathur.camera.platform.CodecSupport
 import com.vayunmathur.camera.platform.FlashMode
 import com.vayunmathur.camera.platform.MotionPhotoDuration
@@ -49,6 +51,9 @@ private fun CameraViewModel.loadCaptureSettings() {
     ds.getString("camera_video_resolution")?.let {
         runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
     }
+    ds.getString("camera_video_fps")?.toIntOrNull()?.takeIf { it == 30 || it == 60 }?.let {
+        videoFrameRateMutable.value = it
+    }
     manualVideoBitrateMutable.value = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD).mapNotNull { tier ->
         ds.getString(manualBitrateKey(tier))?.toIntOrNull()?.let { mbps ->
             ManualVideoBitrate.rangeMbps(tier)?.let { tier to mbps.coerceIn(it) }
@@ -79,6 +84,12 @@ private fun CameraViewModel.loadPreferenceToggles() {
     ds.getString("camera_location")?.let { locationEnabledMutable.value = it.toBoolean() }
     ds.getString("camera_grid")?.let { gridEnabledMutable.value = it.toBoolean() }
     ds.getString("camera_level")?.let { levelEnabledMutable.value = it.toBoolean() }
+    ds.getString("camera_debug_overlay")?.let { debugOverlayMutable.value = it.toBoolean() }
+    ds.getString("camera_last_mode")?.let { name ->
+        runCatching { CameraMode.valueOf(name) }.getOrNull()
+            ?.takeUnless { it.isBackCameraOnly() }
+            ?.let { cameraModeMutable.value = it }
+    }
     ds.getString("camera_mic_muted")?.let { micMutedMutable.value = it.toBoolean() }
     ds.getString("camera_zoom_ratio")?.toFloatOrNull()?.let { zoomRatioMutable.value = it }
     ds.getString("camera_mirror_front")?.let { mirrorFrontMutable.value = it.toBoolean() }
@@ -203,6 +214,16 @@ fun CameraViewModel.setPhotoFormat(format: PhotoFormat) {
 fun CameraViewModel.setVideoCodec(codec: VideoCodec) {
     videoCodecMutable.value = codec
     viewModelScope.launch { ds.setString("camera_video_codec", codec.name) }
+}
+
+fun CameraViewModel.setDebugOverlayEnabled(enabled: Boolean) {
+    debugOverlayMutable.value = enabled
+    viewModelScope.launch { ds.setString("camera_debug_overlay", enabled.toString()) }
+}
+
+fun CameraViewModel.setVideoFrameRate(fps: Int) {
+    videoFrameRateMutable.value = fps
+    viewModelScope.launch { ds.setString("camera_video_fps", fps.toString()) }
 }
 
 fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {

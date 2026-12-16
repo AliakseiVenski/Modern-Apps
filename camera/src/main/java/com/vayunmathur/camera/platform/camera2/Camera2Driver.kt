@@ -344,6 +344,12 @@ internal fun TotalCaptureResult.toRawStillMetadata(): RawStillMetadata = RawStil
     }.getOrNull(),
 )
 
+/** Receives every preview capture result, so UI telemetry works outside recording. */
+object CameraPreviewTap {
+    @Volatile
+    var listener: CameraCaptureSession.CaptureCallback? = null
+}
+
 /**
  * Real driver over [CameraManager]. Constructed with the session executor's
  * handler so every HAL callback lands on the camera thread.
@@ -660,23 +666,21 @@ private class AndroidCaptureSessionHandle(
         val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
         builder.applyPreviewParams(params, targets.first(), includeTriggers = false)
         targets.drop(1).forEach { builder.addTarget(it) }
-        val captureCallback = if (callback == null) {
-            null
-        } else {
-            object : CameraCaptureSession.CaptureCallback() {
-                override fun onCaptureCompleted(
-                    session: CameraCaptureSession,
-                    request: CaptureRequest,
-                    result: TotalCaptureResult,
-                ) {
-                    result.get(CaptureResult.SENSOR_TIMESTAMP)?.let { ts ->
-                        previewResults[ts] = result
-                        while (previewResults.size > 16) {
-                            previewResults.remove(previewResults.keys.first())
-                        }
+        val captureCallback = object : CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureCompleted(
+                session: CameraCaptureSession,
+                request: CaptureRequest,
+                result: TotalCaptureResult,
+            ) {
+                CameraPreviewTap.listener?.onCaptureCompleted(session, request, result)
+                callback ?: return
+                result.get(CaptureResult.SENSOR_TIMESTAMP)?.let { ts ->
+                    previewResults[ts] = result
+                    while (previewResults.size > 16) {
+                        previewResults.remove(previewResults.keys.first())
                     }
-                    callback.onPreviewResult(result.toRawStillMetadata())
                 }
+                callback.onPreviewResult(result.toRawStillMetadata())
             }
         }
         session.setRepeatingRequest(builder.build(), captureCallback, handler)

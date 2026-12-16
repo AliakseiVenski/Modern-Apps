@@ -48,19 +48,17 @@ internal fun CameraBottomControls(
     val onGallery: () -> Unit = {
         runCatching {
             val uri = state.lastCaptureUri?.takeIf {
-                runCatching { context.contentResolver.getType(it) }.getOrNull() != null
+                runCatching { context.contentResolver.getType(it) }.getOrNull() != null &&
+                    com.vayunmathur.camera.platform.isLiveMediaUri(context.contentResolver, it)
+            } ?: com.vayunmathur.camera.platform.latestLiveMediaUri(context.contentResolver)
+            if (uri == null) {
+                com.vayunmathur.library.util.AppMessages.show(context.getString(R.string.gallery_nothing_to_show))
+                return@runCatching
             }
-            val baseIntent = if (uri != null) {
-                Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, context.contentResolver.getType(uri) ?: "image/*")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    clipData = ClipData.newRawUri(null, uri)
-                }
-            } else {
-                Intent(Intent.ACTION_MAIN).apply {
-                    addCategory(Intent.CATEGORY_APP_GALLERY)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
+            val baseIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, context.contentResolver.getType(uri) ?: "image/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = ClipData.newRawUri(null, uri)
             }
             try {
                 if (!ExternalIntents.launch(context, baseIntent)) {

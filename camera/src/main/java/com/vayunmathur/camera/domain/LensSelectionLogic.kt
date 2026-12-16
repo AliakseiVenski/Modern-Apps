@@ -33,7 +33,7 @@ object LensSelectionLogic {
 
     /**
      * Zoom-level pills for one lens: the UW floor (e.g. ".5") when the lens
-     * can zoom out past 1x, always "1x", then tele stops (2x/5x) that fit in
+     * can zoom out past 1x, always "1x", then the tele stop (3x) that fits in
      * [maxZoom]. Mirrors `updateZoomLevels` in `util/CameraControls.kt`.
      */
     fun buildZoomLevels(minZoom: Float, maxZoom: Float): List<Pair<String, Float>> {
@@ -42,7 +42,7 @@ object LensSelectionLogic {
             levels.add(formatZoomLabel(minZoom) to minZoom)
         }
         levels.add("1x" to 1f)
-        for (tele in listOf(2f, 5f)) {
+        for (tele in listOf(3f)) {
             if (tele <= maxZoom + 0.05f) levels.add(formatZoomLabel(tele) to tele)
         }
         return levels

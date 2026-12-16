@@ -45,7 +45,11 @@ internal fun Camera2RecordingPreview(
             when (event) {
                 is PreviewSurfaceEvent.Available -> {
                     viewModel.camera2RecordingState.previewStreamSize?.let { size ->
-                        bridge.setDefaultBufferSize(size.width, size.height)
+                        bridge.setPreviewStream(
+                            size,
+                            viewModel.camera2RecordingState.previewSensorOrientation,
+                            viewModel.camera2RecordingState.previewLensFacing,
+                        )
                     }
                     viewModel.registerRecordingPreviewSurface(event.surface)
                 }

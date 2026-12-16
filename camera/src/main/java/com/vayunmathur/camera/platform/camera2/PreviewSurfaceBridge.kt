@@ -145,9 +145,11 @@ class PreviewSurfaceBridge(
             facing = lensFacing,
         ) ?: return
         target.setTransform(Matrix().apply { setValues(textureAffine.toMatrixValues()) })
+        val texMatrix = FloatArray(16).also { target.surfaceTexture?.getTransformMatrix(it) }
         com.vayunmathur.library.log.Log.status(
             "Camera2Preview",
-            "preview geometry view=${target.width}x${target.height} " +
+            "texMatrix=${texMatrix.joinToString(",") { "%.2f".format(it) }} " +
+                "preview geometry view=${target.width}x${target.height} " +
                 "stream=${stream.width}x${stream.height} sensor=$sensorOrientationDegrees " +
                 "display=$displayRotationDegrees rel=${affine.rotationDegrees} " +
                 "textureRel=${textureAffine.rotationDegrees} " +
@@ -160,6 +162,7 @@ class PreviewSurfaceBridge(
 
     override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
         this.texture = texture
+        applyPreviewTransform()
         val created = Surface(texture)
         state = PreviewSurfaceState(created, width, height)
         onEvent(PreviewSurfaceEvent.Available(created, width, height))

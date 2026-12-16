@@ -552,6 +552,7 @@ class TranslatePreviews {
                     stringResource(R.string.switch_blocked_while_recording),
                     stringResource(R.string.lower_bitrate_low_storage),
                     stringResource(R.string.lower_bitrate_thermal),
+                    stringResource(R.string.video_frame_rate_fallback),
                     stringResource(R.string.camera_recording_failed),
                     stringResource(R.string.camera_capture_failed),
                     stringResource(R.string.camera_save_failed),

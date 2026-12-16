@@ -19,3 +19,4 @@
 - Zoom, torch, exposure compensation, tap focus and AE lock keep working during a take.
 - Duplicate lenses sharing the same physical camera are collapsed into one entry.
 - Lens switching during a take: tapping a zoom stop during recording glides the ratio smoothly instead of jumping instantly between lenses.
+- RAW stream is disabled (`RawRingGate.ENABLED = false` in `platform/camera2/RawRingSource.kt`). Needed because RAW configure fails with `DataSpace override not allowed for format 0x20`, which caused lens hangs, gallery-return viewfinder warp and slow lens init. Cost: night mode loses the RAW burst merge. Revisit later.

@@ -13,8 +13,6 @@ import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.library.log.Log
 import kotlin.math.roundToInt
 
-/** Frame rate the ladder/boost probe is sized at (the video session's fixed rate). */
-internal const val VIDEO_BITRATE_PROBE_FPS = 30
 
 /** Feeds one analyzer sample into the estimator and publishes the classification. */
 internal fun CameraViewModel.onSceneMotionSample(sample: FrameDiffSample) {
@@ -71,6 +69,7 @@ internal fun CameraViewModel.computeAdaptiveBitrateDecision(
     baseTier: VideoQualityTier,
     useAv1: Boolean,
     useHevc: Boolean,
+    fps: Int,
 ): AdaptiveBitrateDecision {
     val boostedBps = (baseTier.baseBitrateBps *
         AdaptiveVideoBitratePolicy.HIGH_MOTION_BOOST_FACTOR).roundToInt()
@@ -80,7 +79,7 @@ internal fun CameraViewModel.computeAdaptiveBitrateDecision(
         else -> MediaFormat.MIMETYPE_VIDEO_AVC
     }
     val boostAllowed = CodecSupport.supportsVideoBitrate(
-        mime, baseTier.width, baseTier.height, VIDEO_BITRATE_PROBE_FPS, boostedBps
+        mime, baseTier.width, baseTier.height, fps, boostedBps
     )
     val decision = AdaptiveVideoBitratePolicy.decide(
         AdaptiveBitrateInput(

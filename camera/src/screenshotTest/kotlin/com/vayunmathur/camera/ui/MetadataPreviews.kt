@@ -207,6 +207,26 @@ class MetadataPreviews {
     }
 
     @PreviewTest
+    @Preview(name = "translate-debug-overlay", device = PHONE, group = "translate")
+    @Composable
+    fun PreviewDebugOverlay() {
+        DynamicTheme(darkTheme = true) {
+            DebugOverlayText(
+                DebugInfo(
+                    measuredFps = null,
+                    targetFps = 60,
+                    exposureNanos = 8_333_333L,
+                    iso = 200,
+                    focalLengthMm = 5.1f,
+                    resolution = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+                    codec = "AVC",
+                    bitrateMbps = 48,
+                ),
+            )
+        }
+    }
+
+    @PreviewTest
     @Preview(name = "translate-video-bitrate", device = PHONE, group = "translate")
     @Composable
     fun PreviewVideoBitrate() {
@@ -216,6 +236,8 @@ class MetadataPreviews {
                 manualBitrateMbps = mapOf(com.vayunmathur.camera.domain.VideoQualityTier.UHD to 30),
                 onVideoResolutionChange = {},
                 onManualBitrateChange = { _, _ -> },
+                videoFrameRate = 60,
+                onVideoFrameRateChange = {},
             )
         }
     }

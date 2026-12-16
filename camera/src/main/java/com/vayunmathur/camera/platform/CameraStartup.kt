@@ -46,7 +46,43 @@ internal suspend fun CameraViewModel.probeSloMoSupport(): Boolean {
     }
 }
 
-internal suspend fun CameraViewModel.loadThumbnail(uri: Uri?): Bitmap? = uri?.let {
+internal fun isLiveMediaUri(resolver: android.content.ContentResolver, uri: Uri): Boolean {
+    if (uri.authority != android.provider.MediaStore.AUTHORITY) return true
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return true
+    return runCatching {
+        resolver.query(
+            uri,
+            arrayOf(android.provider.MediaStore.MediaColumns.IS_TRASHED),
+            null,
+            null,
+            null,
+        )?.use { it.moveToFirst() && it.getInt(0) == 0 } ?: false
+    }.getOrDefault(false)
+}
+
+internal fun latestLiveMediaUri(resolver: android.content.ContentResolver): Uri? {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
+    val collection = android.provider.MediaStore.Files.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
+    return runCatching {
+        resolver.query(
+            collection,
+            arrayOf(android.provider.MediaStore.Files.FileColumns._ID),
+            "${android.provider.MediaStore.Files.FileColumns.RELATIVE_PATH} LIKE ? AND " +
+                "${android.provider.MediaStore.MediaColumns.IS_TRASHED} = 0 AND " +
+                "${android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE} IN (?, ?)",
+            arrayOf(
+                "DCIM/Camera%",
+                android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
+                android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString(),
+            ),
+            "${android.provider.MediaStore.MediaColumns.DATE_ADDED} DESC",
+        )?.use { if (it.moveToFirst()) android.content.ContentUris.withAppendedId(collection, it.getLong(0)) else null }
+    }.getOrNull()
+}
+
+internal suspend fun CameraViewModel.loadThumbnail(uri: Uri?): Bitmap? = (uri?.takeIf {
+    isLiveMediaUri(app.contentResolver, it)
+} ?: latestLiveMediaUri(app.contentResolver))?.let {
     withContext(Dispatchers.IO) {
         try {
             app.contentResolver.loadThumbnail(it, Size(THUMBNAIL_SIDE_PX, THUMBNAIL_SIDE_PX), null)

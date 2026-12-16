@@ -35,6 +35,10 @@ internal class Camera2RecordingState {
     /** Buffer size the recording preview texture is pinned to, set at record start. */
     var previewStreamSize: com.vayunmathur.camera.platform.camera2.FrameSize? = null
 
+    /** Sensor orientation and facing of the recording lens, for the preview transform. */
+    var previewSensorOrientation: Int = 0
+    var previewLensFacing: com.vayunmathur.camera.domain.LensFacing? = null
+
     /** Camera id / audio choice of a start waiting for the preview surface. */
     var pendingCameraId: String? = null
     var pendingAudioEnabled: Boolean = true

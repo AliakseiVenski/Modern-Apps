@@ -558,6 +558,7 @@ class Camera2Session(
             pendingStill = null
             runCatching { pending.callback.onStillFailed("session closed during capture") }
         }
+        runCatching { captureSession?.stopRepeating() }
         runCatching { captureSession?.close() }
         captureSession = null
         runCatching { stillOutput?.close() }
@@ -706,15 +707,18 @@ class Camera2Session(
     ) : CaptureSessionCallback {
         override fun onConfigured(session: CaptureSessionHandle) {
             if (!stateMachine.isCurrent(gen)) {
+                com.vayunmathur.library.log.Log.status("Camera2Session", "onConfigured stale gen=$gen")
                 runCatching { session.close() }
                 return
             }
             if (dispatch(gen, SessionEvent.SESSION_CONFIGURED) !is TransitionResult.Applied) {
+                com.vayunmathur.library.log.Log.status("Camera2Session", "onConfigured rejected gen=$gen")
                 runCatching { session.close() }
                 return
             }
             captureSession = session
             issueRepeatingRequest()
+            com.vayunmathur.library.log.Log.status("Camera2Session", "onConfigured applied gen=$gen preview=$previewSize")
             previewSize?.let { listener?.onStreaming(it) }
         }
 

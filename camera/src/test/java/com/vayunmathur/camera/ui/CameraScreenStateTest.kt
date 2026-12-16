@@ -177,8 +177,10 @@ class CameraScreenStateTest {
         assertEquals(3f / 4f, state(aspectRatio = AspectRatioOption.RATIO_4_3).previewAspectRatio)
         assertEquals(2f / 3f, state(aspectRatio = AspectRatioOption.RATIO_3_2).previewAspectRatio)
         assertEquals(1f, state(aspectRatio = AspectRatioOption.RATIO_1_1).previewAspectRatio)
-        // Non-photo modes always show their native 4:3 frame.
-        assertEquals(3f / 4f, state(CameraMode.VIDEO, aspectRatio = AspectRatioOption.RATIO_16_9).previewAspectRatio)
+        // Video shows the recorded resolution's portrait frame (16:9 at UHD).
+        assertEquals(9f / 16f, state(CameraMode.VIDEO, aspectRatio = AspectRatioOption.RATIO_16_9).previewAspectRatio)
+        // Other non-photo modes keep their native 4:3 frame.
+        assertEquals(3f / 4f, state(CameraMode.PANORAMA, aspectRatio = AspectRatioOption.RATIO_16_9).previewAspectRatio)
         assertEquals(2f / 3f, state(CameraMode.PORTRAIT, aspectRatio = AspectRatioOption.RATIO_3_2).previewAspectRatio)
     }
 

@@ -45,6 +45,8 @@ import com.vayunmathur.camera.data.setNoiseReductionEnabled
 import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
+import com.vayunmathur.camera.data.setDebugOverlayEnabled
+import com.vayunmathur.camera.data.setVideoFrameRate
 import com.vayunmathur.camera.data.setVideoResolution
 import com.vayunmathur.camera.data.setManualVideoBitrate
 import com.vayunmathur.camera.data.updateLocation
@@ -59,6 +61,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val locationEnabled by viewModel.locationEnabled.collectAsState()
     val videoCodec by viewModel.videoCodec.collectAsState()
     val videoResolution by viewModel.videoResolution.collectAsState()
+    val videoFrameRate by viewModel.videoFrameRate.collectAsState()
+    val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
     val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
     val photoFormat by viewModel.photoFormat.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
@@ -154,6 +158,10 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 manualVideoBitrate = manualVideoBitrate,
                 onVideoResolutionChange = { viewModel.setVideoResolution(it) },
                 onManualVideoBitrateChange = { tier, mbps -> viewModel.setManualVideoBitrate(tier, mbps) },
+                videoFrameRate = videoFrameRate,
+                onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
+                debugOverlayEnabled = debugOverlayEnabled,
+                onDebugOverlayChange = { viewModel.setDebugOverlayEnabled(it) },
                 audioInputDevice = effectiveAudioDevice,
                 audioInputDeviceOptions = audioDeviceOptions,
                 mirrorFront = mirrorFront,
@@ -224,6 +232,10 @@ internal fun CameraSettingsContent(
     manualVideoBitrate: Map<VideoQualityTier, Int> = emptyMap(),
     onVideoResolutionChange: (VideoQualityTier) -> Unit = {},
     onManualVideoBitrateChange: (VideoQualityTier, Int?) -> Unit = { _, _ -> },
+    videoFrameRate: Int = 30,
+    onVideoFrameRateChange: (Int) -> Unit = {},
+    debugOverlayEnabled: Boolean = false,
+    onDebugOverlayChange: (Boolean) -> Unit = {},
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
     onMirrorFrontChange: (Boolean) -> Unit,
     onPhotoFormatChange: (PhotoFormat) -> Unit,
@@ -255,6 +267,8 @@ internal fun CameraSettingsContent(
             manualBitrateMbps = manualVideoBitrate,
             onVideoResolutionChange = onVideoResolutionChange,
             onManualBitrateChange = onManualVideoBitrateChange,
+            videoFrameRate = videoFrameRate,
+            onVideoFrameRateChange = onVideoFrameRateChange,
         )
 
         SettingsSection(title = stringResource(R.string.settings_mirror_front)) {
@@ -278,6 +292,14 @@ internal fun CameraSettingsContent(
             onEdgeSharpeningChange = onEdgeSharpeningChange,
             onMotionDurationChange = onMotionDurationChange,
         )
+
+        SettingsSection(title = stringResource(R.string.settings_debug_overlay)) {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_debug_overlay_description),
+                checked = debugOverlayEnabled,
+                onCheckedChange = onDebugOverlayChange,
+            )
+        }
 
         SettingsSection(title = stringResource(R.string.settings_location)) {
             SettingsSwitchRow(

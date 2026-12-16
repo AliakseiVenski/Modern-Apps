@@ -73,10 +73,15 @@ internal class Camera2PreviewSession(
     val bridge: PreviewSurfaceBridge = PreviewSurfaceBridge { event ->
         val liveSession = session
         val liveCameraId = resolvedCameraId
+        com.vayunmathur.library.log.Log.status(
+            "Camera2PreviewEvent",
+            "event=${event::class.simpleName} session=${liveSession != null} cameraId=$liveCameraId",
+        )
         if (liveSession == null || liveCameraId == null) return@PreviewSurfaceBridge
         when (event) {
             is PreviewSurfaceEvent.Available -> {
                 pinPreviewStream(FrameSize(event.width, event.height))
+                openedStreamSize = selectPreviewFor(event.width, event.height)
                 liveSession.open(
                     cameraId = liveCameraId,
                     surface = event.surface,
@@ -84,9 +89,16 @@ internal class Camera2PreviewSession(
                 )
             }
             is PreviewSurfaceEvent.SizeChanged -> {
+                val selected = selectPreviewFor(event.width, event.height)
+                if (selected != null && selected == openedStreamSize) {
+                    // Same stream size: only the view geometry changed, so keep the session.
+                    bridge.applyPreviewTransform()
+                    return@PreviewSurfaceBridge
+                }
                 // No resize API on the Phase-2 session: reopen at the new
                 // size so the stream is re-validated up front.
                 pinPreviewStream(FrameSize(event.width, event.height))
+                openedStreamSize = selected
                 liveSession.close()
                 liveSession.open(
                     cameraId = liveCameraId,
@@ -94,7 +106,10 @@ internal class Camera2PreviewSession(
                     requestedSize = FrameSize(event.width, event.height),
                 )
             }
-            is PreviewSurfaceEvent.Destroyed -> liveSession.close()
+            is PreviewSurfaceEvent.Destroyed -> {
+                openedStreamSize = null
+                liveSession.close()
+            }
         }
     }
 
@@ -105,6 +120,14 @@ internal class Camera2PreviewSession(
      * after streaming starts would leave the stream at the view size and
      * the transform describing a different buffer than the one streaming.
      */
+    private var openedStreamSize: FrameSize? = null
+
+    private fun selectPreviewFor(width: Int, height: Int): FrameSize? {
+        val snapshot = facadeSnapshot ?: return null
+        return com.vayunmathur.camera.platform.camera2.StreamSelection
+            .selectSessionPreviewSize(FrameSize(width, height), snapshot, bridge.displayRotationDegrees)
+    }
+
     private fun pinPreviewStream(requested: FrameSize) {
         val snapshot = facadeSnapshot ?: return
         val selected = com.vayunmathur.camera.platform.camera2.StreamSelection

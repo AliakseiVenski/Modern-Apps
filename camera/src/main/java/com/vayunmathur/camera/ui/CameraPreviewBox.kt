@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vayunmathur.library.log.Log
 import com.vayunmathur.camera.platform.BOKEH_SHADER
@@ -68,6 +70,7 @@ internal fun BoxWithConstraintsScope.CameraPreviewBox(
     // Screenshot/preview fake provider only; null (production default) keeps
     // the live TextureView surfaces. See CameraPreviewSurface.
     screenshotFakePreview: (@Composable (Modifier) -> Unit)? = null,
+    bottomInset: Dp = 0.dp,
 ) {
     val cameraMode = state.cameraMode
     val maskBitmap = state.maskBitmap
@@ -78,8 +81,7 @@ internal fun BoxWithConstraintsScope.CameraPreviewBox(
     // window the sensor frame rotates with the device, so use the reciprocal —
     // otherwise a portrait box in a wide window collapses to a narrow strip (#827).
     val previewRatio = previewRatioForWindow(state.previewAspectRatio, maxWidth.value, maxHeight.value)
-    val boxAspect = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 1f
-    val previewSize = if (previewRatio > boxAspect) {
+    val previewSize = if (maxWidth.value * previewRatio <= maxHeight.value) {
         Modifier.fillMaxWidth().aspectRatio(previewRatio)
     } else {
         Modifier.fillMaxHeight().aspectRatio(previewRatio)
@@ -238,7 +240,7 @@ internal fun BoxWithConstraintsScope.CameraPreviewBox(
         onManualIsoIndex = { viewModel.setManualIsoIndex(it) },
         cameraMode = cameraMode,
         onSelectSetting = { state.activeSetting = it },
-        modifier = Modifier.align(Alignment.BottomCenter),
+        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomInset),
         qrResult = state.qrResult,
         onDismissQr = { viewModel.setQrResult(null) },
     )

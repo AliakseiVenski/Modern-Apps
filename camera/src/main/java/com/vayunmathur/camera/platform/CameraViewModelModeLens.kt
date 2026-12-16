@@ -1,5 +1,7 @@
 package com.vayunmathur.camera.platform
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 
 /**
  * Mode and lens actions for [CameraViewModel]: mode switches, lens flip
@@ -36,6 +38,9 @@ fun CameraViewModel.switchCameraMode(newMode: CameraMode) {
         forceBackLens()
     }
     cameraModeMutable.value = newMode
+    if (!newMode.isBackCameraOnly()) {
+        viewModelScope.launch { ds.setString("camera_last_mode", newMode.name) }
+    }
     // Zoom lock (PANORAMA/PHOTOSPHERE): apply 1x to the still-live
     // session immediately, so no frame is ever previewed/stitched at
     // the stored ratio in between the mode tap and the rebind (whose

@@ -31,9 +31,26 @@ fun CameraVideoSettings(
     manualBitrateMbps: Map<VideoQualityTier, Int>,
     onVideoResolutionChange: (VideoQualityTier) -> Unit,
     onManualBitrateChange: (VideoQualityTier, Int?) -> Unit,
+    videoFrameRate: Int,
+    onVideoFrameRateChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
+        SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(60, 30).forEach { fps ->
+                    FilterChip(
+                        selected = fps == videoFrameRate,
+                        onClick = { onVideoFrameRateChange(fps) },
+                        label = { Text(stringResource(R.string.video_frame_rate_fps, fps)) },
+                    )
+                }
+            }
+        }
+
         SettingsSection(title = stringResource(R.string.settings_video_resolution)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

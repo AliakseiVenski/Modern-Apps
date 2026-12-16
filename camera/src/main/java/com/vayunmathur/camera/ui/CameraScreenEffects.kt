@@ -17,6 +17,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.vayunmathur.camera.platform.BokehAnalyzer
 import com.vayunmathur.camera.platform.CameraMode
 import com.vayunmathur.camera.platform.CameraViewModel
+import com.vayunmathur.camera.platform.refreshGalleryThumbnail
 import com.vayunmathur.camera.platform.PhotoAnalyzer
 import com.vayunmathur.camera.platform.addMotionFrame
 import com.vayunmathur.camera.platform.applyExposureCompensation
@@ -281,6 +282,12 @@ internal fun CameraScreenEffects(
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.registerLevelSensor()
             try { awaitCancellation() } finally { viewModel.unregisterLevelSensor() }
+        }
+    }
+    // Returning from the gallery can follow a deletion, so re-check the last capture thumbnail.
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            viewModel.refreshGalleryThumbnail()
         }
     }
     // Each STARTED entry re-arms bind failures so a latched failure never sticks across resume.

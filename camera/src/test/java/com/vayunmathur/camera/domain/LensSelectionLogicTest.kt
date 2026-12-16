@@ -52,12 +52,12 @@ class LensSelectionLogicTest {
     @Test
     fun zoomBuilderMirrorsUpdateZoomLevels() {
         assertEquals(
-            listOf(".5" to 0.5f, "1x" to 1f, "2x" to 2f, "5x" to 5f),
+            listOf(".5" to 0.5f, "1x" to 1f, "3x" to 3f),
             LensSelectionLogic.buildZoomLevels(0.5f, 10f),
         )
         assertEquals(listOf("1x" to 1f), LensSelectionLogic.buildZoomLevels(1f, 1f))
         assertEquals(
-            listOf("1x" to 1f, "2x" to 2f),
+            listOf("1x" to 1f),
             LensSelectionLogic.buildZoomLevels(1f, 2f),
         )
     }

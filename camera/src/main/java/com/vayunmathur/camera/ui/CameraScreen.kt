@@ -5,10 +5,21 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -105,13 +116,31 @@ fun CameraScreen(
         topBar = {},
         containerColor = Color.Black
     ) { padding ->
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(padding)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // Fractional overlay offsets so pills scale with window height on
             // wide/short desktop windows instead of fixed dp (was 280/60/100dp).
             val qrBottomPadding = maxHeight * 0.3f
             val indicatorTopPadding = maxHeight * 0.07f
             val focusTopPadding = maxHeight * 0.12f
-            Column(modifier = Modifier.fillMaxSize()) {
+            var bottomControlsPx by remember { mutableIntStateOf(0) }
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).clipToBounds(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                CameraPreviewBox(
+                    state = state,
+                    viewModel = viewModel,
+                    animatedRotation = animatedRotation,
+                    screenshotFakePreview = screenshotFakePreview,
+                    bottomInset = with(LocalDensity.current) { bottomControlsPx.toDp() },
+                )
+                CameraDebugOverlay(
+                    viewModel = viewModel,
+                    modifier = Modifier.align(Alignment.TopStart).padding(top = 48.dp),
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                 CameraTopBar(
                     flashMode = state.flashMode,
                     torchEnabled = state.torchEnabled,
@@ -155,31 +184,20 @@ fun CameraScreen(
                     iconRotation = animatedRotation
                 )
 
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clipToBounds(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CameraPreviewBox(
+                Spacer(Modifier.weight(1f))
+
+                Box(modifier = Modifier.onSizeChanged { bottomControlsPx = it.height }) {
+                    CameraBottomControls(
                         state = state,
                         viewModel = viewModel,
+                        backStack = backStack,
+                        onCaptureResult = onCaptureResult,
+                        videoCaptureForResult = videoCaptureForResult,
+                        secureMode = secureMode,
+                        onCapture = { currentCapture() },
                         animatedRotation = animatedRotation,
-                        screenshotFakePreview = screenshotFakePreview,
                     )
                 }
-
-                CameraBottomControls(
-                    state = state,
-                    viewModel = viewModel,
-                    backStack = backStack,
-                    onCaptureResult = onCaptureResult,
-                    videoCaptureForResult = videoCaptureForResult,
-                    secureMode = secureMode,
-                    onCapture = { currentCapture() },
-                    animatedRotation = animatedRotation,
-                )
             }
 
             CameraStatusIndicators(
