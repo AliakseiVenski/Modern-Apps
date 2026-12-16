@@ -11,7 +11,7 @@
 - Zoom stops: defaults are wide, 1x, 3x; custom stops can be added/removed in Settings as ratios relative to the 1x lens (e.g. .5, 1, 3).
 - Quick menu: floating panel over the viewfinder with resolution, frame rate, stabilization, HDR, ISO limit / shutter lock, debug overlay toggles.
 - Settings groups: settings organized into Video, Photo, Photo and video, System sections with thin dividers.
-- Remember last used mode; Motion Photo switch (off by default).
+- Remember last used mode (photo/video)
 - Debug overlay: shows measured vs target fps, shutter, ISO, focal length, resolution, codec, bitrate, stabilization.
 
 ## Optional / To-verify
