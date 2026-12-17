@@ -78,6 +78,9 @@ data class CustomRecordingConfig(
      * the lens lists them, so the HAL's AE stops lowering the frame rate.
      */
     val constantFps: Boolean = false,
+    /** Stabilization the constant-fps request asks for, fixed for the take. */
+    val constantFpsStabilization: com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization =
+        com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.EIS,
 )
 
 /** Read-back summary of a finished file (see [Camera2VideoRecordingEngine.validateOutput]). */
@@ -364,12 +367,13 @@ class Camera2VideoRecordingEngine(
                         .tryFromCameraManager(manager, cameraId)?.snapshot
                     val vendor = lensSnapshot?.let {
                         com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
-                            .valuesFor(config.constantFps, config.captureFps, it)
+                            .valuesFor(config.constantFps, config.captureFps, it, config.constantFpsStabilization)
                     }
                     constantFpsVendor = vendor
                     Log.status(
                         "ConstantFps",
                         "recording constantFps=${config.constantFps} fps=${config.captureFps} " +
+                            "stabilization=${config.constantFpsStabilization} " +
                             "vendorKeys=${lensSnapshot?.constantFpsVendorKeys}",
                     )
                     val stateCallback = object : CameraCaptureSession.StateCallback() {

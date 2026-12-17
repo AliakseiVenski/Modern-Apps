@@ -241,6 +241,23 @@ class MetadataPreviews {
             )
         }
     }
+
+    @PreviewTest
+    @Preview(name = "translate-constant-fps-stabilization", device = PHONE, group = "translate")
+    @Composable
+    fun PreviewConstantFpsStabilization() {
+        DynamicTheme(darkTheme = true) {
+            CameraVideoSettings(
+                videoResolution = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+                manualBitrateMbps = emptyMap(),
+                onVideoResolutionChange = {},
+                onManualBitrateChange = { _, _ -> },
+                videoFrameRate = 60,
+                onVideoFrameRateChange = {},
+                constantFps = true,
+            )
+        }
+    }
 }
 
 /** The one fixture microphone: a literal built-in mic, selected in the picker. */

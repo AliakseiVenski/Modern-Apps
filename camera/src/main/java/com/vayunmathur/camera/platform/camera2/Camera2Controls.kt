@@ -38,6 +38,8 @@ data class Camera2ControlState(
     val previewFps: Int? = null,
     /** Keep [previewFps] constant in the dark via [ConstantFpsVendorKeys] where the lens has them. */
     val constantFps: Boolean = false,
+    /** Stabilization the constant-fps request asks for (only read while [constantFps]). */
+    val constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()
@@ -155,7 +157,9 @@ object Camera2Controls {
             aeTargetFpsRange = state.previewFps
                 ?.let { android.util.Range(it, it) }
                 ?.takeIf { it in snapshot.aeTargetFpsRanges },
-            constantFpsVendor = ConstantFpsVendorKeys.valuesFor(state.constantFps, state.previewFps, snapshot),
+            constantFpsVendor = ConstantFpsVendorKeys.valuesFor(
+                state.constantFps, state.previewFps, snapshot, state.constantFpsStabilization,
+            ),
         )
     }
 

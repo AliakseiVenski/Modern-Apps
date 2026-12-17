@@ -266,13 +266,24 @@ class Camera2Session(
      * session configured takes full effect from the next configure; the per-request copy
      * applies at once.
      */
-    fun setPreviewFps(fps: Int?, constantFps: Boolean = false) {
+    fun setPreviewFps(
+        fps: Int?,
+        constantFps: Boolean = false,
+        stabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+    ) {
         executor.execute {
-            if (controls.previewFps == fps && controls.constantFps == constantFps) return@execute
-            controls = controls.copy(previewFps = fps, constantFps = constantFps)
+            if (controls.previewFps == fps && controls.constantFps == constantFps &&
+                controls.constantFpsStabilization == stabilization
+            ) {
+                return@execute
+            }
+            controls = controls.copy(
+                previewFps = fps, constantFps = constantFps, constantFpsStabilization = stabilization,
+            )
             com.vayunmathur.library.log.Log.status(
                 "ConstantFps",
-                "viewfinder fps=$fps constantFps=$constantFps vendorKeys=${snapshot.constantFpsVendorKeys}",
+                "viewfinder fps=$fps constantFps=$constantFps stabilization=$stabilization " +
+                    "vendorKeys=${snapshot.constantFpsVendorKeys}",
             )
             issueRepeatingRequest()
         }

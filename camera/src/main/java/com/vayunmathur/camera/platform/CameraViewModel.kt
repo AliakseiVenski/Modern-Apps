@@ -231,6 +231,11 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** Video holds its frame rate in the dark (stock-camera vendor keys, see ConstantFpsVendorKeys). */
     internal val constantFpsMutable = MutableStateFlow(false)
     val constantFps = constantFpsMutable.asStateFlow()
+
+    /** How much stabilization the constant-frame-rate request asks for (Settings chips while it is on). */
+    internal val constantFpsStabilizationMutable =
+        MutableStateFlow(com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.EIS)
+    val constantFpsStabilization = constantFpsStabilizationMutable.asStateFlow()
     /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
     internal val manualVideoBitrateMutable =
         MutableStateFlow<Map<com.vayunmathur.camera.domain.VideoQualityTier, Int>>(emptyMap())
@@ -411,6 +416,8 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     // scene and a press would save that stale exposure.
     @Volatile internal var lastAeState: Int? = null
 
+    private val cameraEventLog = CameraEventLog()
+
     internal val aeSnapshotCallback = object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(
             session: android.hardware.camera2.CameraCaptureSession,
@@ -422,6 +429,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
             result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE)?.let { lastAeState = it }
             result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH)?.let { lastFocalLengthMm = it }
             frameRateMeter.onFrame(System.nanoTime())
+            cameraEventLog.onResult(result)
         }
     }
 

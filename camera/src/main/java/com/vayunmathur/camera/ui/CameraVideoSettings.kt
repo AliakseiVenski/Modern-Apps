@@ -14,6 +14,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.domain.ManualVideoBitrate
+import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.library.ui.FilterChip
 import com.vayunmathur.library.ui.SettingsSection
@@ -37,6 +38,8 @@ fun CameraVideoSettings(
     modifier: Modifier = Modifier,
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
+    constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+    onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
@@ -60,6 +63,35 @@ fun CameraVideoSettings(
                 checked = constantFps,
                 onCheckedChange = onConstantFpsChange,
             )
+            if (constantFps) {
+                Text(
+                    stringResource(R.string.settings_constant_fps_stabilization),
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ConstantFpsStabilization.entries.forEach { option ->
+                        FilterChip(
+                            selected = option == constantFpsStabilization,
+                            onClick = { onConstantFpsStabilizationChange(option) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when (option) {
+                                            ConstantFpsStabilization.OFF -> R.string.constant_fps_stabilization_off
+                                            ConstantFpsStabilization.SMART_EIS ->
+                                                R.string.constant_fps_stabilization_smart
+                                            ConstantFpsStabilization.EIS -> R.string.constant_fps_stabilization_eis
+                                        }
+                                    )
+                                )
+                            },
+                        )
+                    }
+                }
+            }
         }
 
         SettingsSection(title = stringResource(R.string.settings_video_resolution)) {

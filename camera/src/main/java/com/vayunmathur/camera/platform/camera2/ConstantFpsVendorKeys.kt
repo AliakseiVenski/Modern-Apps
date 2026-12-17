@@ -4,6 +4,22 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 
 /**
+ * How much stabilization the constant-frame-rate request asks for. The stock Motorola recording
+ * request has both on; the options exist because EIS crops the frame (viewfinder zoomed in about
+ * 1.5-2x on a first test) and may cause hitches, and it is not known which setting holds the rate.
+ */
+enum class ConstantFpsStabilization {
+    /** No EIS, smart EIS key 0. */
+    OFF,
+
+    /** Motorola's smart EIS key only; video stabilization stays off. */
+    SMART_EIS,
+
+    /** Smart EIS key plus `CONTROL_VIDEO_STABILIZATION_MODE_ON` (what the stock app sends). */
+    EIS,
+}
+
+/**
  * Constant video frame rate on Qualcomm/Motorola HALs, done the way the stock
  * Motorola camera does it: the settings below are what its live recording request
  * carried in `dumpsys media.camera` (plain AE, fixed `CONTROL_AE_TARGET_FPS_RANGE`
@@ -38,17 +54,30 @@ object ConstantFpsVendorKeys {
 
     /**
      * What one video stream at [fps] writes; [keys] are the listed ones among [NAMES];
-     * [stabilize] also turns video stabilization on.
+     * [stabilization] is the user's choice (see [ConstantFpsStabilization]); [eis] is whether
+     * it also turns `CONTROL_VIDEO_STABILIZATION_MODE_ON` on (the lens supports it).
      */
-    data class Values(val fps: Int, val keys: Set<String>, val stabilize: Boolean = false)
+    data class Values(
+        val fps: Int,
+        val keys: Set<String>,
+        val stabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+        val eis: Boolean = false,
+    )
 
     /** [Values] for a constant-fps video stream, or null when off or the lens lists none. */
-    fun valuesFor(constantFps: Boolean, fps: Int?, snapshot: LensCharacteristicsSnapshot): Values? =
+    fun valuesFor(
+        constantFps: Boolean,
+        fps: Int?,
+        snapshot: LensCharacteristicsSnapshot,
+        stabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+    ): Values? =
         if (constantFps && fps != null && snapshot.constantFpsVendorKeys.isNotEmpty()) {
             Values(
                 fps,
                 snapshot.constantFpsVendorKeys,
-                stabilize = CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
+                stabilization,
+                eis = stabilization == ConstantFpsStabilization.EIS &&
+                    CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
             )
         } else {
             null
@@ -70,8 +99,11 @@ object ConstantFpsVendorKeys {
         setVendor(values, DYNAMIC_FPS_CONFIG, FloatArray::class.java, dynamicFpsConfig(values.fps))
         setVendor(values, IS_MOTCAMERA2, Byte::class.javaObjectType, 1.toByte())
         setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1)
-        setVendor(values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType, 1)
-        if (values.stabilize) {
+        setVendor(
+            values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType,
+            if (values.stabilization == ConstantFpsStabilization.OFF) 0 else 1,
+        )
+        if (values.eis) {
             set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON)
         }
     }

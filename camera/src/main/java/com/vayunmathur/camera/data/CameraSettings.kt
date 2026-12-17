@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
 import com.vayunmathur.camera.domain.ManualVideoBitrate
+import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.platform.CameraMode
 import com.vayunmathur.camera.platform.CameraViewModel
@@ -55,6 +56,10 @@ private fun CameraViewModel.loadCaptureSettings() {
         videoFrameRateMutable.value = it
     }
     ds.getString("camera_constant_fps")?.let { constantFpsMutable.value = it.toBoolean() }
+    ds.getString("camera_constant_fps_stabilization")?.let { name ->
+        runCatching { ConstantFpsStabilization.valueOf(name) }.getOrNull()
+            ?.let { constantFpsStabilizationMutable.value = it }
+    }
     manualVideoBitrateMutable.value = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD).mapNotNull { tier ->
         ds.getString(manualBitrateKey(tier))?.toIntOrNull()?.let { mbps ->
             ManualVideoBitrate.rangeMbps(tier)?.let { tier to mbps.coerceIn(it) }
@@ -230,6 +235,11 @@ fun CameraViewModel.setVideoFrameRate(fps: Int) {
 fun CameraViewModel.setConstantFps(enabled: Boolean) {
     constantFpsMutable.value = enabled
     viewModelScope.launch { ds.setString("camera_constant_fps", enabled.toString()) }
+}
+
+fun CameraViewModel.setConstantFpsStabilization(stabilization: ConstantFpsStabilization) {
+    constantFpsStabilizationMutable.value = stabilization
+    viewModelScope.launch { ds.setString("camera_constant_fps_stabilization", stabilization.name) }
 }
 
 fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {

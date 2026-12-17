@@ -68,6 +68,14 @@
     <string name="settings_video_frame_rate">Frame rate</string>
     <string name="video_frame_rate_fallback">60 fps is not available here, recording at 30 fps.</string>
     <string name="settings_constant_fps">Constant frame rate</string>
+    <!-- Label above three chips choosing how much video stabilization (EIS, electronic image stabilization) is used while the frame rate is held -->
+    <string name="settings_constant_fps_stabilization">Stabilization while holding the frame rate</string>
+    <!-- Stabilization chip: no electronic stabilization -->
+    <string name="constant_fps_stabilization_off">None</string>
+    <!-- Stabilization chip: the phone maker's smart electronic stabilization only -->
+    <string name="constant_fps_stabilization_smart">Smart EIS</string>
+    <!-- Stabilization chip: full electronic stabilization (crops the picture a little) -->
+    <string name="constant_fps_stabilization_eis">EIS</string>
     <string name="settings_constant_fps_description">Keep the frame rate steady in the dark: the camera raises ISO instead of slowing the shutter, so dark scenes record noisier instead of dropping frames</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>

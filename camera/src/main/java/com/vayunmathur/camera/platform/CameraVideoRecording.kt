@@ -224,6 +224,7 @@ internal fun CameraViewModel.startRecording() {
         // video keeps that framing instead of snapping back to 1x.
         zoomRatio = effectiveZoomRatioForMode(recordingMode, zoomRatioMutable.value),
         constantFps = constantFpsMutable.value,
+        constantFpsStabilization = constantFpsStabilizationMutable.value,
     )
     val controller = com.vayunmathur.camera.domain.LiveBitrateController(decision, fixed = manualMbps != null)
     val engine = Camera2VideoRecordingEngine(
