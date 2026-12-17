@@ -178,6 +178,27 @@ class Camera2VideoRecordingEngine(
     @Volatile
     private var constantFpsVendor: com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys.Values? = null
 
+    /** Camera id to open instead when the hidden sibling tried first fails; null once a device opened. */
+    @Volatile private var fallbackCameraId: String? = null
+
+    /**
+     * An unlisted logical camera with [cameraId]'s facing and physical sub-cameras (Motorola's
+     * stock app records on one: id 4 beside the listed 0). Null when there is none or this is no
+     * logical camera.
+     */
+    private fun hiddenSiblingId(manager: CameraManager, cameraId: String): String? {
+        val own = runCatching { manager.getCameraCharacteristics(cameraId) }.getOrNull() ?: return null
+        val physical = own.physicalCameraIds.ifEmpty { return null }
+        val listed = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.cameraIds(manager).toSet()
+        return (0..HIDDEN_ID_PROBE_MAX).map { it.toString() }.firstOrNull { id ->
+            id !in listed && runCatching {
+                val c = manager.getCameraCharacteristics(id)
+                c.get(CameraCharacteristics.LENS_FACING) == own.get(CameraCharacteristics.LENS_FACING) &&
+                    c.physicalCameraIds == physical
+            }.getOrDefault(false)
+        }
+    }
+
     /** Device/session/targets of the live recording request, for live zoom re-issue. */
     private var recordingDevice: CameraDevice? = null
     private var repeatingSurfaces: List<Surface> = emptyList()
@@ -332,8 +353,9 @@ class Camera2VideoRecordingEngine(
                 image.close()
             }
         }, cameraHandler)
-        manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
+        val stateCallback = object : CameraDevice.StateCallback() {
             override fun onOpened(device: CameraDevice) {
+                fallbackCameraId = null
                 if (stopped) {
                     runCatching { device.close() }
                     return
@@ -371,7 +393,7 @@ class Camera2VideoRecordingEngine(
                     // preview/start path reads, so the recording request
                     // clamps/falls back exactly as the viewfinder did.
                     lensSnapshot = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
-                        .tryFromCameraManager(manager, cameraId)?.snapshot
+                        .tryFromCameraManager(manager, device.id)?.snapshot
                     val vendor = lensSnapshot?.let {
                         com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
                             .valuesFor(config.constantFps, config.captureFps, it, config.constantFpsStabilization)
@@ -450,9 +472,28 @@ class Camera2VideoRecordingEngine(
             override fun onError(device: CameraDevice, error: Int) {
                 device.close()
                 cameraDevice = null
+                val fallback = fallbackCameraId
+                if (fallback != null && !stopped) {
+                    fallbackCameraId = null
+                    Log.status("ConstantFps", "camera ${device.id} failed to open (error $error); using $fallback")
+                    manager.openCamera(fallback, this, cameraHandler)
+                    return
+                }
                 onError(IllegalStateException("Custom recorder camera error $error"))
             }
-        }, cameraHandler)
+        }
+        val hidden = if (config.constantFps) hiddenSiblingId(manager, cameraId) else null
+        if (hidden == null) {
+            manager.openCamera(cameraId, stateCallback, cameraHandler)
+        } else {
+            fallbackCameraId = cameraId
+            Log.status("ConstantFps", "recording on hidden camera $hidden (sibling of $cameraId)")
+            runCatching { manager.openCamera(hidden, stateCallback, cameraHandler) }.onFailure {
+                fallbackCameraId = null
+                Log.status("ConstantFps", "camera $hidden rejected ($it); using $cameraId")
+                manager.openCamera(cameraId, stateCallback, cameraHandler)
+            }
+        }
         // Facing check kept explicit: callers pick the id, but a front camera
         // would need mirroring this path does not do.
         val facing = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
@@ -598,6 +639,7 @@ class Camera2VideoRecordingEngine(
         private const val ANALYSIS_WIDTH = 640
         private const val ANALYSIS_HEIGHT = 480
         private const val ANALYSIS_MAX_IMAGES = 3
+        private const val HIDDEN_ID_PROBE_MAX = 5
 
         /**
          * Read-back validation for a finished custom-path file: the extractor
