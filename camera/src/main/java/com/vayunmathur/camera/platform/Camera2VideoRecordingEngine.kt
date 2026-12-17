@@ -81,6 +81,11 @@ data class CustomRecordingConfig(
     /** Stabilization the constant-fps request asks for, fixed for the take. */
     val constantFpsStabilization: com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization =
         com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF,
+    /**
+     * Lens focus distance (diopters) to hold for the whole take: autofocus off, the lens parked
+     * there. Null keeps continuous AF. Set when the user locked focus in the viewfinder.
+     */
+    val lockFocusDistance: Float? = null,
 )
 
 /** Read-back summary of a finished file (see [Camera2VideoRecordingEngine.validateOutput]). */
@@ -374,6 +379,7 @@ class Camera2VideoRecordingEngine(
                         "ConstantFps",
                         "recording constantFps=${config.constantFps} fps=${config.captureFps} " +
                             "stabilization=${config.constantFpsStabilization} " +
+                            "lockedFocus=${config.lockFocusDistance} " +
                             "vendorKeys=${lensSnapshot?.constantFpsVendorKeys}",
                     )
                     val stateCallback = object : CameraCaptureSession.StateCallback() {
@@ -492,6 +498,10 @@ class Camera2VideoRecordingEngine(
                 android.util.Range(config.captureFps, config.captureFps)
             )
             constantFpsVendor?.let { applyConstantFps(it) }
+            config.lockFocusDistance?.let { distance ->
+                set(CaptureRequest.CONTROL_AF_MODE, android.hardware.camera2.CameraMetadata.CONTROL_AF_MODE_OFF)
+                set(CaptureRequest.LENS_FOCUS_DISTANCE, distance)
+            }
             // Zoom: same resolution as the preview (CONTROL_ZOOM_RATIO
             // when honoured, centred crop region otherwise). The ratio
             // key is API 30+ and minSdk is 31, so it is set directly.

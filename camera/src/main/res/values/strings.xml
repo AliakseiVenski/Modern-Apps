@@ -70,8 +70,10 @@
     <string name="settings_constant_fps">Constant frame rate</string>
     <!-- Label above three chips choosing how much video stabilization (EIS, electronic image stabilization) is used while the frame rate is held -->
     <string name="settings_constant_fps_stabilization">Stabilization while holding the frame rate</string>
-    <!-- Stabilization chip: no electronic stabilization -->
-    <string name="constant_fps_stabilization_off">None</string>
+    <!-- Stabilization chip: no stabilization at all, not even the optical one (OIS, the lens-shift stabilizer) -->
+    <string name="constant_fps_stabilization_none">Off</string>
+    <!-- Stabilization chip: only the optical stabilization (OIS, the lens-shift stabilizer), no electronic one -->
+    <string name="constant_fps_stabilization_off">OIS</string>
     <!-- Stabilization chip: the phone maker's smart electronic stabilization only -->
     <string name="constant_fps_stabilization_smart">Smart EIS</string>
     <!-- Stabilization chip: full electronic stabilization (crops the picture a little) -->

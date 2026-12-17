@@ -9,7 +9,14 @@ import android.hardware.camera2.CaptureRequest
  * 1.5-2x on a first test) and may cause hitches, and it is not known which setting holds the rate.
  */
 enum class ConstantFpsStabilization {
-    /** No EIS, smart EIS key 0. */
+    /**
+     * No stabilization at all: OIS (the optical, lens-shift stabilizer only the main lens has)
+     * explicitly off too. The main lens alone stutters and chirps in the dark; this tests whether
+     * OIS is the cause.
+     */
+    NO_OIS,
+
+    /** No EIS, smart EIS key 0; OIS stays at the camera's default (on). */
     OFF,
 
     /** Motorola's smart EIS key only; video stabilization stays off. */
@@ -62,6 +69,7 @@ object ConstantFpsVendorKeys {
         val keys: Set<String>,
         val stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
         val eis: Boolean = false,
+        val noOis: Boolean = false,
     )
 
     /** [Values] for a constant-fps video stream, or null when off or the lens lists none. */
@@ -78,6 +86,8 @@ object ConstantFpsVendorKeys {
                 stabilization,
                 eis = stabilization == ConstantFpsStabilization.EIS &&
                     CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
+                noOis = stabilization == ConstantFpsStabilization.NO_OIS &&
+                    CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF in snapshot.opticalStabilizationModes,
             )
         } else {
             null
@@ -101,8 +111,17 @@ object ConstantFpsVendorKeys {
         setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1)
         setVendor(
             values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType,
-            if (values.stabilization == ConstantFpsStabilization.OFF) 0 else 1,
+            if (values.stabilization == ConstantFpsStabilization.OFF ||
+                values.stabilization == ConstantFpsStabilization.NO_OIS
+            ) {
+                0
+            } else {
+                1
+            },
         )
+        if (values.noOis) {
+            set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF)
+        }
         if (values.eis) {
             set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON)
         }

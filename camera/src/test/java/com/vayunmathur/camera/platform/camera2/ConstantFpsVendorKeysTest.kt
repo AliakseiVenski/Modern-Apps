@@ -43,6 +43,20 @@ class ConstantFpsVendorKeysTest {
         }
     }
 
+    @Test fun opticalStabilizationIsOnlyTurnedOffByTheNoOisOption() {
+        val withOis = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+            opticalStabilizationModes = listOf(0, 1),
+        ).snapshot
+        assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withOis, ConstantFpsStabilization.NO_OIS)?.noOis)
+        for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.EIS)) {
+            assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, withOis, option)?.noOis, "$option")
+        }
+        // A lens that cannot switch OIS off (no OFF mode listed) keeps it as is.
+        assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola, ConstantFpsStabilization.NO_OIS)?.noOis)
+    }
+
     @Test fun noStabilizationIsTheDefault() {
         // The recording log with None held 1/60 s in the dark with no crop or lens-motor chirp.
         val withEis = CharacteristicsFacade.fromFakeMap(

@@ -225,6 +225,9 @@ internal fun CameraViewModel.startRecording() {
         zoomRatio = effectiveZoomRatioForMode(recordingMode, zoomRatioMutable.value),
         constantFps = constantFpsMutable.value,
         constantFpsStabilization = constantFpsStabilizationMutable.value,
+        // The viewfinder's focus lock (long-press) only sets AF regions on the preview session, which
+        // is torn down below; carry its settled focus distance into the take so the lens stops hunting.
+        lockFocusDistance = lastFocusedDistance.takeIf { focusLockedMutable.value },
     )
     val controller = com.vayunmathur.camera.domain.LiveBitrateController(decision, fixed = manualMbps != null)
     val engine = Camera2VideoRecordingEngine(

@@ -80,6 +80,7 @@ fun CameraVideoSettings(
                                 Text(
                                     stringResource(
                                         when (option) {
+                                            ConstantFpsStabilization.NO_OIS -> R.string.constant_fps_stabilization_none
                                             ConstantFpsStabilization.OFF -> R.string.constant_fps_stabilization_off
                                             ConstantFpsStabilization.SMART_EIS ->
                                                 R.string.constant_fps_stabilization_smart
