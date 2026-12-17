@@ -5,6 +5,7 @@ import kotlin.test.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 
@@ -36,5 +37,19 @@ class PreviewSurfaceBridgeTest {
         // resume configure ran against the new texture's default buffer
         // size and failed once (a fresh bridge, as on Retry, worked).
         verify(second).setDefaultBufferSize(1920, 1080)
+    }
+
+    @Test fun retainedTextureIsPinnedAgainForTheSameStream() {
+        val bridge = PreviewSurfaceBridge { }
+        val texture = mock(SurfaceTexture::class.java)
+        val stream = FrameSize(1920, 1080)
+
+        bridge.onSurfaceTextureAvailable(texture, 100, 100)
+        bridge.setPreviewStream(stream, 90, null)
+        // Resume keeps the texture but TextureView resets its buffer to the
+        // view size without any listener callback; the reopen must re-pin.
+        bridge.setPreviewStream(stream, 90, null)
+
+        verify(texture, times(2)).setDefaultBufferSize(1920, 1080)
     }
 }
