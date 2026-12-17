@@ -61,10 +61,11 @@ object ConstantFpsVendorKeys {
     const val SAT_FALLBACK_W2UW = "com.lenovo.moto.SATFallback.W2UW"
     const val SUPER_ZOOM = "com.lenovo.moto.control.super_zoom"
     const val EXTENDED_MAX_ZOOM = "org.codeaurora.qcamera3.sessionParameters.ExtendedMaxZoom"
+    const val ENABLE_HDR_DCG_MODE = "org.codeaurora.qcamera3.sessionParameters.EnableHDRDCGMode"
 
     val NAMES: Set<String> = setOf(
         IQ_DYNAMIC_FPS_ENABLE, DYNAMIC_FPS_CONFIG, IS_MOTCAMERA2, CURRENT_MODE, VSTAB_SMART_EIS_ENABLE,
-        SAT_FALLBACK_W2UW, SUPER_ZOOM, EXTENDED_MAX_ZOOM,
+        SAT_FALLBACK_W2UW, SUPER_ZOOM, EXTENDED_MAX_ZOOM, ENABLE_HDR_DCG_MODE,
     )
 
     /**
@@ -135,6 +136,9 @@ object ConstantFpsVendorKeys {
         setVendor(values, SAT_FALLBACK_W2UW, Byte::class.javaObjectType, 0.toByte())
         setVendor(values, SUPER_ZOOM, Byte::class.javaObjectType, 0.toByte())
         setVendor(values, EXTENDED_MAX_ZOOM, Int::class.javaObjectType, 0)
+        // Experiment: every frame gap in the dark sat where ISO crossed ~1600, the likely dual
+        // conversion gain switch of the main sensor; the stock request sends 0 here.
+        setVendor(values, ENABLE_HDR_DCG_MODE, Int::class.javaObjectType, 1)
         if (values.faceDetect) {
             set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL)
         }
