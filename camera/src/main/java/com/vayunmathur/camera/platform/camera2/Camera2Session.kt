@@ -363,7 +363,7 @@ class Camera2Session(
                 mirrored = mirrored,
             )
             // A new tap focuses at its point first: it lifts a focus lock.
-            controls = controls.copy(afRegion = region, aeRegion = region, afLockDistance = null)
+            controls = controls.copy(afRegion = region, aeRegion = region, afLockDistance = null, afTapScan = true)
             issueRepeatingRequest()
         }
     }
@@ -371,7 +371,15 @@ class Camera2Session(
     /** Clears tap metering and any focus lock, returning AF/AE to continuous full-frame. */
     fun clearMetering() {
         executor.execute {
-            controls = controls.copy(afRegion = null, aeRegion = null, afLockDistance = null)
+            controls = controls.copy(afRegion = null, aeRegion = null, afLockDistance = null, afTapScan = false)
+            issueRepeatingRequest()
+        }
+    }
+
+    /** Ends a tap's single AF scan: continuous AF resumes (the tap region stays as its weight). */
+    fun releaseTapScan() {
+        executor.execute {
+            controls = controls.copy(afTapScan = false)
             issueRepeatingRequest()
         }
     }
@@ -379,7 +387,7 @@ class Camera2Session(
     /** Locks focus: AF off, the lens parked at [distance] (diopters) until the next tap or [clearMetering]. */
     fun lockFocusDistance(distance: Float) {
         executor.execute {
-            controls = controls.copy(afLockDistance = distance)
+            controls = controls.copy(afLockDistance = distance, afTapScan = false)
             issueRepeatingRequest()
         }
     }

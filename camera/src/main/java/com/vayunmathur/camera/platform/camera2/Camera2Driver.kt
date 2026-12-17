@@ -249,6 +249,8 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     if (lockedFocus != null) {
         set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
         set(CaptureRequest.LENS_FOCUS_DISTANCE, lockedFocus)
+    } else if (params.afTapScan) {
+        set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
     } else if (params.videoTemplate) {
         set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
     } else {
@@ -284,10 +286,16 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     params.constantFpsVendor?.let { applyConstantFps(it) }
         if (params.afRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AF_REGIONS, params.afRegions.map { it.toMeteringRectangle() }.toTypedArray())
-            // START in a continuous mode locks focus until a CANCEL that never comes (and in
-            // CONTINUOUS_VIDEO freezes the lens where it is); CANCEL restarts the continuous scan,
-            // now weighted to the new region.
-            if (includeTriggers) set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
+        }
+        if (includeTriggers) {
+            // START belongs to the AUTO scan of a tap (it runs one scan, then holds); in a continuous
+            // mode it would lock focus until a CANCEL, which also ends the tap scan.
+            val trigger = if (params.afTapScan) {
+                CaptureRequest.CONTROL_AF_TRIGGER_START
+            } else {
+                CaptureRequest.CONTROL_AF_TRIGGER_CANCEL
+            }
+            set(CaptureRequest.CONTROL_AF_TRIGGER, trigger)
         }
         if (params.aeRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AE_REGIONS, params.aeRegions.map { it.toMeteringRectangle() }.toTypedArray())
@@ -707,6 +715,7 @@ private class AndroidCaptureSessionHandle(
     private var lastAfRegions: List<MeteringRegion> = emptyList()
     private var lastAeRegions: List<MeteringRegion> = emptyList()
     private var lastAfLocked = false
+    private var lastAfTapScan = false
 
     override fun setRepeatingStreaming(
         params: ResolvedRequestParams,
@@ -737,13 +746,14 @@ private class AndroidCaptureSessionHandle(
         session.setRepeatingRequest(builder.build(), captureCallback, handler)
         // Fire AF/AE triggers as a one-shot capture only when metering regions are newly set/changed
         // (putting START triggers in a repeating request restarts AF/AE on every frame).
-        val lockLifted = lastAfLocked && params.afLockDistance == null && params.afRegions.isNotEmpty()
-        val triggerNeeded = lockLifted ||
+        val lockLifted = lastAfLocked && params.afLockDistance == null
+        val triggerNeeded = lockLifted || params.afTapScan != lastAfTapScan ||
             (params.afRegions.isNotEmpty() && params.afRegions != lastAfRegions) ||
             (params.aeRegions.isNotEmpty() && params.aeRegions != lastAeRegions)
         lastAfRegions = params.afRegions
         lastAeRegions = params.aeRegions
         lastAfLocked = params.afLockDistance != null
+        lastAfTapScan = params.afTapScan
         if (triggerNeeded) {
             runCatching {
                 val triggerBuilder = device.createCaptureRequest(template)

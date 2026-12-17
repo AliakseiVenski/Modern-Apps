@@ -46,6 +46,8 @@ data class Camera2ControlState(
      * as the scene changes, so it is not a lock.
      */
     val afLockDistance: Float? = null,
+    /** A tap is focusing: AF runs one triggered scan at the tap region instead of the gentle continuous one. */
+    val afTapScan: Boolean = false,
     /** The session's recording surface is a repeating-request target: a take is being encoded. */
     val encoderActive: Boolean = false,
 ) {
@@ -86,6 +88,8 @@ data class ResolvedRequestParams(
     val constantFpsVendor: ConstantFpsVendorKeys.Values? = null,
     /** Locked focus distance (diopters): AF off at this distance; null keeps continuous AF. */
     val afLockDistance: Float? = null,
+    /** AF mode AUTO with a START trigger at the tap region until released. */
+    val afTapScan: Boolean = false,
     /**
      * The session carries a recording surface: the request uses `TEMPLATE_RECORD` with the HAL's own
      * video defaults for noise reduction, edge and tonemap, like the stock recording request.
@@ -176,6 +180,7 @@ object Camera2Controls {
                 state.constantFps, state.previewFps, snapshot, state.constantFpsStabilization,
             ),
             afLockDistance = state.afLockDistance,
+            afTapScan = state.afTapScan,
         )
     }
 

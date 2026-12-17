@@ -162,9 +162,19 @@ fun CameraViewModel.tapToFocusAt(xFraction: Float, yFraction: Float, locked: Boo
     )
     focusLockedMutable.value = locked
     val generation = ++focusTapGeneration
-    if (locked) lockFocusOnceSettled(session, generation)
+    if (locked) lockFocusOnceSettled(session, generation) else releaseTapScanLater(session, generation)
     return true
 }
+
+/** A plain tap holds its one AF scan for [TAP_FOCUS_HOLD_MS], then continuous AF takes over again. */
+private fun CameraViewModel.releaseTapScanLater(session: Camera2Session, generation: Int) {
+    viewModelScope.launch {
+        delay(TAP_FOCUS_HOLD_MS)
+        if (generation == focusTapGeneration && !focusLockedMutable.value) session.releaseTapScan()
+    }
+}
+
+private const val TAP_FOCUS_HOLD_MS = 3_000L
 
 /**
  * A locked tap first lets AF focus at the tapped point, then parks the lens at the distance of the
