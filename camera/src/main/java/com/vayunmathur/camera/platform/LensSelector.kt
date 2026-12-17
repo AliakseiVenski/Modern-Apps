@@ -178,6 +178,28 @@ private data class RawLens(
 )
 
 /**
+ * Diagnostic, once per process: tries camera ids 0-5 that `cameraIdList` does not list and logs
+ * (`CameraCaps`, `probe`) whether this app can read each one and what it offers. The stock
+ * Motorola camera records on a hidden logical camera 4; this shows whether a third-party app can
+ * see it (and which constant-fps vendor keys it lists) before any code is built on it. Reads
+ * nothing but characteristics and opens no camera.
+ */
+private fun probeUnlistedCameraIds(manager: CameraManager) {
+    val listed = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.cameraIds(manager).toSet()
+    for (id in (0..5).map { it.toString() } - listed) {
+        val line = runCatching {
+            val snapshot = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
+                .fromCharacteristics(id, manager.getCameraCharacteristics(id)).snapshot
+            "readable facing=${snapshot.lensFacing} level=${snapshot.hardwareLevel} " +
+                "physicalIds=${snapshot.physicalCameraIds} iso=${snapshot.sensitivityRange} " +
+                "fpsRanges=${snapshot.aeTargetFpsRanges} stabilization=${snapshot.videoStabilizationModes} " +
+                "vendorKeys=${snapshot.constantFpsVendorKeys}"
+        }.getOrElse { "not readable: $it" }
+        Log.status("CameraCaps", "probe id=$id listed=false $line")
+    }
+}
+
+/**
  * Fills [availableLensesMutable][com.vayunmathur.camera.platform.CameraViewModel] once per
  * process and anchors the default selection (same-facing wide/front). No-op once
  * populated; call at the top of every session setup after obtaining the provider.
@@ -201,6 +223,7 @@ fun CameraViewModel.ensureLensesEnumerated() {
         emptyList()
     }
     availableLensesMutable.value = all
+    probeUnlistedCameraIds(manager)
     // Reconcile the startup seed (persisted lens, seeded synchronously at
     // ViewModel init so the Camera2 preview could bind before this probe
     // ran) with the enumerated truth: swap the placeholder for the real

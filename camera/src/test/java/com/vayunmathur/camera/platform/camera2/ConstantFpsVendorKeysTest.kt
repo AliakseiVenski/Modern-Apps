@@ -27,6 +27,16 @@ class ConstantFpsVendorKeysTest {
         assertNull(ConstantFpsVendorKeys.valuesFor(true, 60, plain))
     }
 
+    @Test fun stabilizationFollowsWhatTheLensSupports() {
+        val withEis = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+            videoStabilizationModes = listOf(0, 1, 2),
+        ).snapshot
+        assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withEis)?.stabilize)
+        assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola)?.stabilize)
+    }
+
     @Test fun onlyTheListedKeysAreKept() {
         val oneKey = CharacteristicsFacade.fromFakeMap(
             cameraId = "0",

@@ -1,19 +1,26 @@
 package com.vayunmathur.camera.platform.camera2
 
+import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 
 /**
  * Constant video frame rate on Qualcomm/Motorola HALs, done the way the stock
- * Motorola camera does it (read from its live request in `dumpsys media.camera`):
- * plain AE with the fixed `CONTROL_AE_TARGET_FPS_RANGE`, plus two vendor keys.
- * Without them the HAL drops the frame rate in the dark even with a fixed range
- * (while recording, and on the ultrawide/tele sensors in preview too).
+ * Motorola camera does it: the settings below are what its live recording request
+ * carried in `dumpsys media.camera` (plain AE, fixed `CONTROL_AE_TARGET_FPS_RANGE`
+ * and these). In the same dark scene the stock app held 1/60 s at ISO 2202 while
+ * this app, with only the first two keys, still stretched to 1/33 s at ISO 798,
+ * so the rest is written too as one stock-like request, to be narrowed down by test:
  *
  * - [IQ_DYNAMIC_FPS_ENABLE] = 0: Motorola's "IQ dynamic FPS" (low-light frame rate drop) off.
- * - [DYNAMIC_FPS_CONFIG] = [2, 30, fps]: the stock app's value at 60 fps was [2, 30, 60];
+ * - [DYNAMIC_FPS_CONFIG] = [2, 30, fps]: the stock value at 60 fps was [2, 30, 60];
  *   the first number's meaning is unknown and copied as is.
+ * - [IS_MOTCAMERA2] = 1, [CURRENT_MODE] = 1: tell the HAL its client is the Motorola camera
+ *   in video mode (the stock request carries both; the HAL may tune video AE by them).
+ * - [VSTAB_SMART_EIS_ENABLE] = 1 and `CONTROL_VIDEO_STABILIZATION_MODE_ON`: the stock app
+ *   records with EIS, which usually caps the exposure per frame. Cost: EIS crops the
+ *   frame a little.
  *
- * Both are request keys and session keys on these HALs, so they are set on the
+ * All are request keys and session keys on these HALs, so they are set on the
  * session parameters and on every repeating request. Only keys the lens lists
  * ([LensCharacteristicsSnapshot.constantFpsVendorKeys]) are written, so other
  * devices never see them.
@@ -21,16 +28,28 @@ import android.hardware.camera2.CaptureRequest
 object ConstantFpsVendorKeys {
     const val IQ_DYNAMIC_FPS_ENABLE = "com.lenovo.moto.control.IQdynamicFPS_enable"
     const val DYNAMIC_FPS_CONFIG = "org.codeaurora.qcamera3.sessionParameters.dynamicFPSConfig"
+    const val IS_MOTCAMERA2 = "com.lenovo.moto.clientapp.is_motcamera2"
+    const val CURRENT_MODE = "com.lenovo.moto.clientapp.current_mode"
+    const val VSTAB_SMART_EIS_ENABLE = "com.lenovo.moto.control.vstab_smarteis_enable"
 
-    val NAMES: Set<String> = setOf(IQ_DYNAMIC_FPS_ENABLE, DYNAMIC_FPS_CONFIG)
+    val NAMES: Set<String> = setOf(
+        IQ_DYNAMIC_FPS_ENABLE, DYNAMIC_FPS_CONFIG, IS_MOTCAMERA2, CURRENT_MODE, VSTAB_SMART_EIS_ENABLE,
+    )
 
-    /** What one video stream at [fps] writes; [keys] are the listed ones among [NAMES]. */
-    data class Values(val fps: Int, val keys: Set<String>)
+    /**
+     * What one video stream at [fps] writes; [keys] are the listed ones among [NAMES];
+     * [stabilize] also turns video stabilization on.
+     */
+    data class Values(val fps: Int, val keys: Set<String>, val stabilize: Boolean = false)
 
     /** [Values] for a constant-fps video stream, or null when off or the lens lists none. */
     fun valuesFor(constantFps: Boolean, fps: Int?, snapshot: LensCharacteristicsSnapshot): Values? =
         if (constantFps && fps != null && snapshot.constantFpsVendorKeys.isNotEmpty()) {
-            Values(fps, snapshot.constantFpsVendorKeys)
+            Values(
+                fps,
+                snapshot.constantFpsVendorKeys,
+                stabilize = CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
+            )
         } else {
             null
         }
@@ -44,17 +63,22 @@ object ConstantFpsVendorKeys {
     /**
      * Writes [values] onto this builder. A key the framework rejects is skipped, never thrown,
      * and logged once per key (`ConstantFps` tag) so a silent miss is visible in logcat.
+     * The types are the stock request's: `is_motcamera2` is a byte, the others int32 or float[3].
      */
     fun CaptureRequest.Builder.applyConstantFps(values: Values) {
-        if (IQ_DYNAMIC_FPS_ENABLE in values.keys) {
-            runCatching { set(CaptureRequest.Key(IQ_DYNAMIC_FPS_ENABLE, Int::class.javaObjectType), 0) }
-                .onFailure { logRejected(IQ_DYNAMIC_FPS_ENABLE, it) }
+        setVendor(values, IQ_DYNAMIC_FPS_ENABLE, Int::class.javaObjectType, 0)
+        setVendor(values, DYNAMIC_FPS_CONFIG, FloatArray::class.java, dynamicFpsConfig(values.fps))
+        setVendor(values, IS_MOTCAMERA2, Byte::class.javaObjectType, 1.toByte())
+        setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1)
+        setVendor(values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType, 1)
+        if (values.stabilize) {
+            set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON)
         }
-        if (DYNAMIC_FPS_CONFIG in values.keys) {
-            runCatching {
-                set(CaptureRequest.Key(DYNAMIC_FPS_CONFIG, FloatArray::class.java), dynamicFpsConfig(values.fps))
-            }.onFailure { logRejected(DYNAMIC_FPS_CONFIG, it) }
-        }
+    }
+
+    private fun <T : Any> CaptureRequest.Builder.setVendor(values: Values, name: String, type: Class<T>, value: T) {
+        if (name !in values.keys) return
+        runCatching { set(CaptureRequest.Key(name, type), value) }.onFailure { logRejected(name, it) }
     }
 
     private fun logRejected(key: String, error: Throwable) {
