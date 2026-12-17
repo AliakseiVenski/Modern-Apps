@@ -34,6 +34,8 @@ data class Camera2ControlState(
     /** Post-processing toggles (#662): true requests HIGH_QUALITY, false OFF. */
     val noiseReductionHighQuality: Boolean = true,
     val edgeHighQuality: Boolean = true,
+    /** Pinned preview frame rate (fps, fps); null keeps the HAL default (<=30). */
+    val previewFps: Int? = null,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()
@@ -66,6 +68,8 @@ data class ResolvedRequestParams(
     val noiseReductionMode: Int = android.hardware.camera2.CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY,
     val edgeMode: Int = android.hardware.camera2.CameraMetadata.EDGE_MODE_HIGH_QUALITY,
     val tonemapMode: Int? = android.hardware.camera2.CameraMetadata.TONEMAP_MODE_HIGH_QUALITY,
+    /** `CONTROL_AE_TARGET_FPS_RANGE`; null leaves the HAL default. */
+    val aeTargetFpsRange: android.util.Range<Int>? = null,
 )
 
 object Camera2Controls {
@@ -144,6 +148,9 @@ object Camera2Controls {
             } else {
                 null
             },
+            aeTargetFpsRange = state.previewFps
+                ?.let { android.util.Range(it, it) }
+                ?.takeIf { it in snapshot.aeTargetFpsRanges },
         )
     }
 

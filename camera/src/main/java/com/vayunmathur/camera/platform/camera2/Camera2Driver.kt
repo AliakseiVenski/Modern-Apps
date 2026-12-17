@@ -257,6 +257,7 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     set(CaptureRequest.NOISE_REDUCTION_MODE, params.noiseReductionMode)
     set(CaptureRequest.EDGE_MODE, params.edgeMode)
     params.tonemapMode?.let { set(CaptureRequest.TONEMAP_MODE, it) }
+    params.aeTargetFpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
         if (params.afRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AF_REGIONS, params.afRegions.map { it.toMeteringRectangle() }.toTypedArray())
             if (includeTriggers) set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)

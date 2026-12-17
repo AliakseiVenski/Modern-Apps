@@ -245,6 +245,15 @@ class Camera2Session(
         }
     }
 
+    /** Pins the preview frame rate (null = HAL default), keeping other controls. */
+    fun setPreviewFps(fps: Int?) {
+        executor.execute {
+            if (controls.previewFps == fps) return@execute
+            controls = controls.copy(previewFps = fps)
+            issueRepeatingRequest()
+        }
+    }
+
     /** Applies torch on/off, keeping other controls. */
     fun setTorch(on: Boolean) {
         executor.execute {
