@@ -22,6 +22,9 @@ interface VideoRecordingEngine {
 
     /** Stops and finalizes; the outcome arrives via the [start] callback. */
     fun stop()
+
+    /** Live zoom during a take, for engines that own their request; a session-owned take follows the viewfinder. */
+    fun setZoomRatio(ratio: Float) {}
 }
 
 /** One recording, engine-agnostic. */

@@ -1,0 +1,201 @@
+package com.vayunmathur.camera.platform
+
+import androidx.lifecycle.viewModelScope
+import com.vayunmathur.camera.domain.AdaptiveBitrateDecision
+import com.vayunmathur.camera.domain.LensFacing
+import com.vayunmathur.camera.domain.VideoQualityTier
+import com.vayunmathur.camera.platform.camera2.LensCharacteristicsSnapshot
+import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
+import com.vayunmathur.library.log.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Recording through the viewfinder session (video mode with constant frame rate on). While that mode
+ * is up, a [Camera2RecordingCore] keeps a configured encoder whose input surface is published as
+ * [Camera2RecordingState.sessionRecordingSurface]; the viewfinder composable makes it an output of its
+ * session. A record press then starts the codec and adds the surface to the repeating request: no
+ * second camera open, no session restart. A core is good for one take, so a new one is prepared
+ * (and the viewfinder session reopened with it) after each take.
+ */
+
+/** What one record press resolves from the settings: codec, tier, rate, bitrate and the lens. */
+internal class VideoPlan(
+    val mime: String,
+    val useAv1: Boolean,
+    val useHevc: Boolean,
+    val tier: VideoQualityTier,
+    val fps: Int,
+    val manualMbps: Int?,
+    val decision: AdaptiveBitrateDecision,
+    val facing: LensFacing,
+    val cameraId: String?,
+    val snapshot: LensCharacteristicsSnapshot?,
+) {
+    /** The part of the settings a prepared encoder depends on. */
+    fun coreConfig(audioInput: com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection) =
+        CustomRecordingConfig(
+            width = tier.width,
+            height = tier.height,
+            fps = fps,
+            videoMime = mime,
+            audioInputDevice = audioInput,
+        )
+}
+
+/** The settings a prepared core was built for; a change prepares a new core. */
+internal data class SessionRecordingKey(val config: CustomRecordingConfig, val bitrateBps: Int)
+
+internal fun CameraViewModel.resolveVideoPlan(): VideoPlan {
+    // Codec choice from the bind-time settings snapshot, probed against the
+    // platform encoder registry (the Camera2 engine configures MediaCodec
+    // directly; an encoder that cannot take the size/rate rejects the tier).
+    val selectedCodec = bindTimeSettings.value.videoCodec
+    val useAv1 = selectedCodec == VideoCodec.AV1 && CodecSupport.isHardwareAv1EncoderAvailable
+    val useHevc = !useAv1 && selectedCodec != VideoCodec.AVC && CodecSupport.isHevcEncoderAvailable
+    val mime = when {
+        useAv1 -> android.media.MediaFormat.MIMETYPE_VIDEO_AV1
+        useHevc -> android.media.MediaFormat.MIMETYPE_VIDEO_HEVC
+        else -> android.media.MediaFormat.MIMETYPE_VIDEO_AVC
+    }
+    // Tier must also be a stream size this lens advertises (PRIVATE is the
+    // honest proxy for the encoder surface): a tier the HAL cannot stream
+    // fails the capture-session configure, as UHD on a 1080p front lens does.
+    val manager = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
+    val facing = selectedLensMutable.value?.facing ?: currentLensFacing()
+    val cameraId = manager?.let {
+        com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.resolveCamera2Id(it, facing)
+    }
+    val snapshot = if (manager != null && cameraId != null) {
+        com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
+            .tryFromCameraManager(manager, cameraId)?.snapshot
+    } else {
+        null
+    }
+    val privateSizes = snapshot?.streamConfig
+        ?.sizesFor(android.graphics.ImageFormat.PRIVATE).orEmpty()
+    val ladder = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD, VideoQualityTier.HD, VideoQualityTier.SD)
+    // 60 fps only when the lens pins that exact AE range and the encoder takes it at this size.
+    val lensTakes60 = snapshot?.aeTargetFpsRanges?.contains(android.util.Range(60, 60)) == true
+    fun fpsFor(t: VideoQualityTier) =
+        if (videoFrameRateMutable.value == 60 && lensTakes60 &&
+            CodecSupport.supportsVideoFrameRate(mime, t.width, t.height, 60)
+        ) 60 else 30
+    val tier = ladder.drop(ladder.indexOf(videoResolutionMutable.value)).firstOrNull { candidate ->
+        (privateSizes.isEmpty() || privateSizes.any {
+            it.width == candidate.width && it.height == candidate.height
+        }) && CodecSupport.supportsVideoBitrate(
+            mime, candidate.width, candidate.height, fpsFor(candidate), candidate.baseBitrateBps
+        )
+    } ?: VideoQualityTier.FHD
+    val fps = fpsFor(tier)
+    val manualMbps = manualVideoBitrateMutable.value[tier]
+    val autoDecision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc, fps = fps)
+    val decision = manualMbps?.let {
+        com.vayunmathur.camera.domain.ManualVideoBitrate.applyTo(autoDecision, it)
+    } ?: autoDecision
+    return VideoPlan(mime, useAv1, useHevc, tier, fps, manualMbps, decision, facing, cameraId, snapshot)
+}
+
+/** Keeps a prepared core matching the settings while video mode with constant fps is up. */
+internal fun CameraViewModel.startSessionRecordingSync() {
+    viewModelScope.launch {
+        merge(
+            cameraModeMutable.map { }, constantFpsMutable.map { }, videoResolutionMutable.map { },
+            videoFrameRateMutable.map { }, bindTimeSettings.map { }, camera2RecordingMutable.map { },
+            selectedLensMutable.map { }, manualVideoBitrateMutable.map { },
+        ).collect { reconcileSessionRecording() }
+    }
+}
+
+private suspend fun CameraViewModel.reconcileSessionRecording() {
+    val state = camera2RecordingState
+    if (camera2RecordingMutable.value || isRecordingMutable.value) return
+    val wanted = cameraModeMutable.value == CameraMode.VIDEO && constantFpsMutable.value
+    val audioInput = bindTimeSettings.value.audioInputDevice
+    val plan = if (wanted) withContext(Dispatchers.Default) { resolveVideoPlan() } else null
+    val key = plan?.takeIf { it.cameraId != null }
+        ?.let { SessionRecordingKey(it.coreConfig(audioInput), it.decision.bitrateBps) }
+    if (key == state.sessionKey && (key == null || state.sessionCore != null)) return
+    val previous = state.sessionCore
+    val fresh = key?.let {
+        withContext(Dispatchers.Default) {
+            Camera2RecordingCore(it.config, { it.bitrateBps }, RecordingSessionOwnership.EXTERNALLY_OWNED)
+                .also { core -> if (core.prepareEncoderSurface() == null) core.release() }
+        }
+    }?.takeIf { it.preparedEncoderSurface() != null }
+    state.sessionCore = fresh
+    state.sessionKey = key
+    state.sessionRecordingSurface.value = fresh?.preparedEncoderSurface()
+    Log.status("SessionRecording", "prepared=${fresh != null} for $key")
+    previous?.let { releaseCoreLater(it) }
+}
+
+/**
+ * Releases a spent or replaced core after the viewfinder session had time to reopen without its
+ * surface: releasing the codec abandons the surface the old session is still configured with.
+ */
+private fun CameraViewModel.releaseCoreLater(core: Camera2RecordingCore) {
+    viewModelScope.launch {
+        delay(RELEASE_DELAY_MS)
+        runCatching { core.release() }
+    }
+}
+
+private const val RELEASE_DELAY_MS = 3_000L
+
+/**
+ * Starts a take on the viewfinder session when it was configured with the prepared core's encoder
+ * surface for these exact settings. False leaves everything untouched and the caller uses the
+ * engine that opens its own camera.
+ */
+internal fun CameraViewModel.startSessionRecording(
+    plan: VideoPlan,
+    file: java.io.File,
+    displayName: String,
+    timestamp: String,
+    mode: CameraMode,
+    audioEnabled: Boolean,
+): Boolean {
+    val state = camera2RecordingState
+    val session = activeCamera2Session ?: return false
+    val core = state.sessionCore ?: return false
+    val surface = core.preparedEncoderSurface() ?: return false
+    if (session.recordingSurface !== surface ||
+        state.sessionKey?.config != plan.coreConfig(bindTimeSettings.value.audioInputDevice)
+    ) {
+        return false
+    }
+    state.sessionCore = null
+    val orientation = plan.snapshot?.let { captureRotationDegrees(it.sensorOrientationDegrees, it.lensFacing) } ?: 0
+    val engine = SessionRecordingEngine(
+        core = core,
+        session = session,
+        orientationDegrees = orientation,
+        audioEnabled = audioEnabled,
+        onSpent = { releaseCoreLater(core) },
+    )
+    state.engine = engine
+    state.outputFile = file
+    state.displayName = displayName
+    state.mode = mode
+    state.timestamp = timestamp
+    state.sessionRecordingActive.value = true
+    camera2RecordingMutable.value = true
+    try {
+        engine.start(VideoRecordingRequest(file, plan.cameraId, null, audioEnabled)) { outcome ->
+            onCamera2RecordingFinalized(outcome)
+        }
+        isRecordingMutable.value = true
+        startRecordingTimer()
+    } catch (e: Exception) {
+        Log.error("SessionRecording", "recording failed to start", e)
+        releaseCoreLater(core)
+        onCamera2RecordingFinalized(VideoRecordingOutcome(file, e))
+    }
+    return true
+}

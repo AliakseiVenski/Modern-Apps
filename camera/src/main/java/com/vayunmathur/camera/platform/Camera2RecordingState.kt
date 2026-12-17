@@ -10,7 +10,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 internal class Camera2RecordingState {
     /** Live Camera2 recording engine (video modes); null when not recording. */
-    var engine: Camera2VideoRecordingEngine? = null
+    var engine: VideoRecordingEngine? = null
+
+    /**
+     * Recording through the viewfinder session (video mode with constant fps): the prepared core
+     * whose encoder surface is a configured output of that session, the settings it was built for,
+     * and the surface the viewfinder composable passes to its session. Null when not prepared.
+     */
+    var sessionCore: Camera2RecordingCore? = null
+    var sessionKey: SessionRecordingKey? = null
+    val sessionRecordingSurface = MutableStateFlow<android.view.Surface?>(null)
+
+    /** True while a take records through the viewfinder session (the viewfinder stays the live one). */
+    val sessionRecordingActive = MutableStateFlow(false)
 
     /** Staged output file of the in-flight Camera2 recording. */
     var outputFile: java.io.File? = null

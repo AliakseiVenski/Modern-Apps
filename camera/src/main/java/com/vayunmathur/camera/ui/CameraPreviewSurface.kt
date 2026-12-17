@@ -62,8 +62,11 @@ internal fun CameraPreviewSurface(
     val videoFps by viewModel.videoFrameRate.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
     val constantFpsStabilization by viewModel.constantFpsStabilization.collectAsState()
+    val sessionRecordingSurface by viewModel.sessionRecordingSurface.collectAsState()
+    val sessionRecording by viewModel.sessionRecordingActive.collectAsState()
 
     if (
+        !sessionRecording &&
         com.vayunmathur.camera.platform.camera2.RecordingPreviewPolicy
             .viewfinder(state.camera2Recording) ==
         com.vayunmathur.camera.platform.camera2.RecordingViewfinder.RECORDING
@@ -165,6 +168,9 @@ internal fun CameraPreviewSurface(
                 // panorama, video motion) is installed by the screen
                 // effects — see Camera2AnalysisGlue.
                 analysisConsumer = viewModel.camera2AnalysisConsumer(),
+                recordingSurface = sessionRecordingSurface.takeIf {
+                    state.cameraMode == com.vayunmathur.camera.platform.CameraMode.VIDEO
+                },
                 onError = { viewModel.onCamera2PreviewFailed(camera2Id) },
                 onBindRequested = { viewModel.noteCamera2BindRequested() },
                 modifier = previewModifier,

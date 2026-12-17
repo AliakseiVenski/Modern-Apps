@@ -112,67 +112,24 @@ internal fun CameraViewModel.startRecording() {
     if (isRecordingMutable.value || camera2RecordingMutable.value) return
     val recordingMode = cameraModeMutable.value
 
-    // Codec choice from the bind-time settings snapshot, probed against the
-    // platform encoder registry (the Camera2 engine configures MediaCodec
-    // directly; an encoder that cannot take the size/rate rejects the tier).
-    val selectedCodec = bindTimeSettings.value.videoCodec
-    val useAv1 = selectedCodec == VideoCodec.AV1 && CodecSupport.isHardwareAv1EncoderAvailable
-    val useHevc = !useAv1 && selectedCodec != VideoCodec.AVC && CodecSupport.isHevcEncoderAvailable
-    recordingWithAv1 = useAv1
-    recordingWithHevc = useHevc
-    val mime = when {
-        useAv1 -> android.media.MediaFormat.MIMETYPE_VIDEO_AV1
-        useHevc -> android.media.MediaFormat.MIMETYPE_VIDEO_HEVC
-        else -> android.media.MediaFormat.MIMETYPE_VIDEO_AVC
-    }
-    // Tier must also be a stream size this lens advertises (PRIVATE is the
-    // honest proxy for the encoder surface): a tier the HAL cannot stream
-    // fails the capture-session configure, as UHD on a 1080p front lens does.
-    val manager0 = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
-    val facing0 = selectedLensMutable.value?.facing ?: currentLensFacing()
-    val cameraId0 = manager0?.let {
-        com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.resolveCamera2Id(it, facing0)
-    }
-    val snapshot0 = if (manager0 != null && cameraId0 != null) {
-        com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
-            .tryFromCameraManager(manager0, cameraId0)?.snapshot
-    } else {
-        null
-    }
-    val privateSizes = snapshot0?.streamConfig
-        ?.sizesFor(android.graphics.ImageFormat.PRIVATE).orEmpty()
-    val ladder = listOf(
-        com.vayunmathur.camera.domain.VideoQualityTier.UHD,
-        com.vayunmathur.camera.domain.VideoQualityTier.FHD,
-        com.vayunmathur.camera.domain.VideoQualityTier.HD,
-        com.vayunmathur.camera.domain.VideoQualityTier.SD,
-    )
-    // 60 fps only when the lens pins that exact AE range and the encoder takes it at this size.
-    val lensTakes60 = snapshot0?.aeTargetFpsRanges?.contains(android.util.Range(60, 60)) == true
-    fun fpsFor(t: com.vayunmathur.camera.domain.VideoQualityTier) =
-        if (videoFrameRateMutable.value == 60 && lensTakes60 &&
-            CodecSupport.supportsVideoFrameRate(mime, t.width, t.height, 60)
-        ) 60 else 30
-    val tier = ladder.drop(ladder.indexOf(videoResolutionMutable.value)).firstOrNull { candidate ->
-        (privateSizes.isEmpty() || privateSizes.any {
-            it.width == candidate.width && it.height == candidate.height
-        }) && CodecSupport.supportsVideoBitrate(
-            mime, candidate.width, candidate.height, fpsFor(candidate), candidate.baseBitrateBps
-        )
-    } ?: com.vayunmathur.camera.domain.VideoQualityTier.FHD
+    val plan = resolveVideoPlan()
+    val mime = plan.mime
+    recordingWithAv1 = plan.useAv1
+    recordingWithHevc = plan.useHevc
+    val facing0 = plan.facing
+    val cameraId0 = plan.cameraId
+    val snapshot0 = plan.snapshot
+    val tier = plan.tier
     boundVideoQualityTier = tier
-    val fps = fpsFor(tier)
+    val fps = plan.fps
     if (videoFrameRateMutable.value == 60 && fps == 30) {
         com.vayunmathur.library.util.AppMessages.show(
             app.getString(com.vayunmathur.camera.R.string.video_frame_rate_fallback)
         )
     }
 
-    val manualMbps = manualVideoBitrateMutable.value[tier]
-    val autoDecision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc, fps = fps)
-    val decision = manualMbps?.let {
-        com.vayunmathur.camera.domain.ManualVideoBitrate.applyTo(autoDecision, it)
-    } ?: autoDecision
+    val manualMbps = plan.manualMbps
+    val decision = plan.decision
     lastAdaptiveBitrateDecision = decision
     boundVideoBitrateBps = decision.bitrateBps
     if (decision.forcedReduction) {
@@ -204,6 +161,7 @@ internal fun CameraViewModel.startRecording() {
     val cacheFile = java.io.File(app.cacheDir, "VID_$timestamp.mp4")
     val audioEnabled = (recordingMode == CameraMode.VIDEO || recordingMode == CameraMode.CINEMATIC) &&
         !micMutedMutable.value
+    if (startSessionRecording(plan, cacheFile, displayName, timestamp, recordingMode, audioEnabled)) return
 
     val config = CustomRecordingConfig(
         width = tier.width,
@@ -392,7 +350,8 @@ fun CameraViewModel.stopCamera2Recording() {
 }
 
 /** Finalize for the Camera2 engine: save the staged file or surface the error. */
-private fun CameraViewModel.onCamera2RecordingFinalized(outcome: VideoRecordingOutcome) {
+internal fun CameraViewModel.onCamera2RecordingFinalized(outcome: VideoRecordingOutcome) {
+    camera2RecordingState.sessionRecordingActive.value = false
     val cacheFile = outcome.outputFile
     val displayName = camera2RecordingState.displayName ?: cacheFile.nameWithoutExtension
     val recordingMode = camera2RecordingState.mode ?: CameraMode.VIDEO

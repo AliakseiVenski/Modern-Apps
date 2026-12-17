@@ -249,6 +249,8 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     if (lockedFocus != null) {
         set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
         set(CaptureRequest.LENS_FOCUS_DISTANCE, lockedFocus)
+    } else if (params.videoTemplate) {
+        set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
     } else {
         set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
     }
@@ -273,9 +275,11 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
         CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
         params.aeExposureCompensationSteps,
     )
-    set(CaptureRequest.NOISE_REDUCTION_MODE, params.noiseReductionMode)
-    set(CaptureRequest.EDGE_MODE, params.edgeMode)
-    params.tonemapMode?.let { set(CaptureRequest.TONEMAP_MODE, it) }
+    if (!params.videoTemplate) {
+        set(CaptureRequest.NOISE_REDUCTION_MODE, params.noiseReductionMode)
+        set(CaptureRequest.EDGE_MODE, params.edgeMode)
+        params.tonemapMode?.let { set(CaptureRequest.TONEMAP_MODE, it) }
+    }
     params.aeTargetFpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
     params.constantFpsVendor?.let { applyConstantFps(it) }
         if (params.afRegions.isNotEmpty()) {
@@ -705,7 +709,8 @@ private class AndroidCaptureSessionHandle(
         targets: List<Surface>,
         callback: PreviewResultCallback?,
     ) {
-        val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+        val template = if (params.videoTemplate) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW
+        val builder = device.createCaptureRequest(template)
         builder.applyPreviewParams(params, targets.first(), includeTriggers = false)
         targets.drop(1).forEach { builder.addTarget(it) }
         val captureCallback = object : CameraCaptureSession.CaptureCallback() {
@@ -735,7 +740,7 @@ private class AndroidCaptureSessionHandle(
         lastAeRegions = params.aeRegions
         if (triggerNeeded) {
             runCatching {
-                val triggerBuilder = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                val triggerBuilder = device.createCaptureRequest(template)
                 triggerBuilder.applyPreviewParams(params, targets.first(), includeTriggers = true)
                 session.capture(triggerBuilder.build(), null, handler)
             }

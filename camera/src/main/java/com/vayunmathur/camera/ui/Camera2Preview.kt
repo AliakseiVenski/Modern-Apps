@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -86,11 +87,14 @@ internal fun Camera2Preview(
     onBindRequested: () -> Unit = {},
     /** Plane consumer for the analysis stream; null = no analysis output. */
     analysisConsumer: com.vayunmathur.camera.platform.camera2.AnalysisConsumer? = null,
+    /** Encoder input surface the session records into (video mode); null = a viewfinder-only session. */
+    recordingSurface: android.view.Surface? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val latestRecordingSurface = rememberUpdatedState(recordingSurface)
     val sessionHolder = remember(lensFacing) {
-        Camera2PreviewSession(context, lensFacing, onError, analysisConsumer)
+        Camera2PreviewSession(context, lensFacing, onError, analysisConsumer) { latestRecordingSurface.value }
     }
     var session by remember(sessionHolder) { mutableStateOf<Camera2Session?>(null) }
     val rebuildScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -137,6 +141,8 @@ internal fun Camera2Preview(
     LaunchedEffect(session, flashSetting) {
         session?.setFlashSetting(flashSetting)
     }
+    // After the fps effect: the reopen's configure reads the constant-fps controls it just set.
+    LaunchedEffect(session, recordingSurface) { sessionHolder.applyRecordingSurface(recordingSurface) }
 
     val liveSession = session
     if (liveSession == null) {

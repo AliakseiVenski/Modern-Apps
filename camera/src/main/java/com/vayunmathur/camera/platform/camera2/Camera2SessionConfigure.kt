@@ -29,12 +29,15 @@ internal fun Camera2Session.configureSession(opened: DeviceHandle, gen: Long, re
     // The profile ladder in Camera2PreviewSession remains only as a
     // safety net for HALs that reject even guaranteed combinations.
     val consumer = analysisConsumer
+    // A recording-capable session is preview + JPEG + encoder only, like the stock video session:
+    // no analysis or Ultra HDR stream next to the encoder.
+    val recordable = recordingSurface != null
     val plan = StreamSelection.planSessionStreams(
         snapshot = snapshot,
         ringEnabled = ringConfig.enabled,
         rawEnabled = rawRingConfig.enabled,
-        ultraHdrEnabled = ultraHdrEnabled,
-        hasAnalysisConsumer = consumer != null && !analysisComboDropped,
+        ultraHdrEnabled = ultraHdrEnabled && !recordable,
+        hasAnalysisConsumer = consumer != null && !analysisComboDropped && !recordable,
     )
     // Second output: the JPEG still reader, when the lens reports JPEG
     // sizes and the driver can create it. Failure degrades to
@@ -133,7 +136,7 @@ internal fun Camera2Session.configureSession(opened: DeviceHandle, gen: Long, re
 /** Surfaces for one configure attempt: preview + every live output. */
 internal fun Camera2Session.configuredSurfaces(): List<Surface> = listOfNotNull(
     previewSurface, stillOutput?.surface, ultraHdrOutput?.surface,
-    ringOutput?.surface, rawRingOutput?.surface, analysisOutput?.surface,
+    ringOutput?.surface, rawRingOutput?.surface, analysisOutput?.surface, recordingSurface,
 )
 
 /**
@@ -158,15 +161,23 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
             )
             if (vendor != null) {
                 // Session keys are read only at configure; the repeating request repeats them.
-                opened.createCaptureSession(
-                    configuredSurfaces(), callback, android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW,
-                ) { with(ConstantFpsVendorKeys) { applyConstantFps(vendor) } }
+                val template = if (recordingSurface != null) {
+                    android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
+                } else {
+                    android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW
+                }
+                opened.createCaptureSession(configuredSurfaces(), callback, template) {
+                    with(ConstantFpsVendorKeys) { applyConstantFps(vendor) }
+                }
             } else {
                 opened.createCaptureSession(configuredSurfaces(), callback)
             }
         }
     }.onFailure {
-        if (analysisOutput != null && !analysisComboDropped) {
+        if (recordingSurface != null && !recordingDropped) {
+            dropRecordingSurface()
+            createCaptureSessionWithAnalysisFallback(opened, gen)
+        } else if (analysisOutput != null && !analysisComboDropped) {
             dropAnalysisOutput()
             createCaptureSessionWithAnalysisFallback(opened, gen)
         } else {
@@ -175,6 +186,12 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
             teardownNow()
         }
     }
+}
+
+/** Drops the recording surface (combo degrade); the viewfinder keeps serving and takes use the old path. */
+internal fun Camera2Session.dropRecordingSurface() {
+    recordingDropped = true
+    recordingSurface = null
 }
 
 /** Drops the analysis output (combo degrade); preview/still keep serving. */

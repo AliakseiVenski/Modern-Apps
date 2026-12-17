@@ -544,6 +544,8 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val camera2RecordingState = Camera2RecordingState()
     internal val camera2RecordingMutable get() = camera2RecordingState.recordingActive
     val camera2Recording = camera2RecordingState.recordingActive.asStateFlow()
+    val sessionRecordingSurface = camera2RecordingState.sessionRecordingSurface.asStateFlow()
+    val sessionRecordingActive = camera2RecordingState.sessionRecordingActive.asStateFlow()
 
     // IMAGE_CAPTURE (system "take a photo") intent state. When capturing for a caller, we either
     // write the full-res JPEG to their EXTRA_OUTPUT Uri, or hand back a downscaled thumbnail.
@@ -731,6 +733,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     init {
         com.vayunmathur.camera.platform.camera2.CameraPreviewTap.listener = aeSnapshotCallback
         runStartupSequence()
+        startSessionRecordingSync()
     }
 
     // Slo-Mo probe + thumbnail loading live in CameraStartup.kt as extensions.
@@ -805,6 +808,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
         if (camera2RecordingState.engine != null) {
             stopCamera2Recording()
         }
+        camera2RecordingState.sessionCore?.let { runCatching { it.release() } }
         try {
             bokehExecutor.shutdown()
         } catch (e: SecurityException) {

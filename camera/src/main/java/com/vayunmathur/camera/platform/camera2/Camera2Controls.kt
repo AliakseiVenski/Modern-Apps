@@ -46,6 +46,8 @@ data class Camera2ControlState(
      * as the scene changes, so it is not a lock.
      */
     val afLockDistance: Float? = null,
+    /** The session's recording surface is a repeating-request target: a take is being encoded. */
+    val encoderActive: Boolean = false,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()
@@ -84,6 +86,11 @@ data class ResolvedRequestParams(
     val constantFpsVendor: ConstantFpsVendorKeys.Values? = null,
     /** Locked focus distance (diopters): AF off at this distance; null keeps continuous AF. */
     val afLockDistance: Float? = null,
+    /**
+     * The session carries a recording surface: the request uses `TEMPLATE_RECORD` with the HAL's own
+     * video defaults for noise reduction, edge and tonemap, like the stock recording request.
+     */
+    val videoTemplate: Boolean = false,
 )
 
 object Camera2Controls {

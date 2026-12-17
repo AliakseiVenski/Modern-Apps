@@ -98,6 +98,12 @@ class Camera2Session(
     internal var analysisSize: FrameSize? = null
     /** Set once a configure failure has dropped analysis: never re-add it. */
     internal var analysisComboDropped: Boolean = false
+
+    /** Encoder input surface a video take records into; caller-owned, so never closed here. */
+    @Volatile internal var recordingSurface: Surface? = null
+
+    /** Set once a configure failure has dropped [recordingSurface]: it is never re-added. */
+    @Volatile internal var recordingDropped: Boolean = false
     internal var rawRingOutput: RawRingOutput? = null
     internal var rawRingSize: FrameSize? = null
     internal var rawRingFormat: RingFormat? = null
@@ -610,6 +616,7 @@ class Camera2Session(
         // closing); it must not resurrect the camera afterwards.
         pendingOpen = null
         if (stateMachine.state == SessionState.CLOSED) return
+        controls = controls.copy(encoderActive = false)
         val gen = stateMachine.beginTeardown()
         pendingStill?.let { pending ->
             pendingStill = null
@@ -663,13 +670,15 @@ class Camera2Session(
 
     // -- internals (executor thread only) ------------------------------------
 
-    private fun issueRepeatingRequest() {
+    internal fun issueRepeatingRequest() {
         val session = captureSession ?: return
         val surface = previewSurface ?: return
         if (stateMachine.state != SessionState.STREAMING) return
-        val params = Camera2Controls.resolve(controls, snapshot)
+        val recording = recordingSurface
+        val params = Camera2Controls.resolve(controls, snapshot).copy(videoTemplate = recording != null)
         val targets = listOfNotNull(
             surface, ringOutput?.surface, rawRingOutput?.surface, analysisOutput?.surface,
+            recording.takeIf { controls.encoderActive },
         )
         runCatching {
             session.setRepeatingStreaming(params, targets, PreviewResultCallback { raw ->
@@ -788,6 +797,12 @@ class Camera2Session(
             // preview+still once. Only a failure without analysis (or a
             // second failure) is a real configure failure.
             val opened = device
+            if (recordingSurface != null && !recordingDropped && opened != null) {
+                dispatch(gen, SessionEvent.CONFIGURE_FAILED)
+                dropRecordingSurface()
+                configureSession(opened, gen, reuseOutputs = true)
+                return
+            }
             if (analysisOutput != null && !analysisComboDropped && opened != null) {
                 dispatch(gen, SessionEvent.CONFIGURE_FAILED)
                 dropAnalysisOutput()

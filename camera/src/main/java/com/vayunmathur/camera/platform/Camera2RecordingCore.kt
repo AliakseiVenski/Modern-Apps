@@ -51,6 +51,9 @@ class Camera2RecordingCore(
     private var audioRecord: AudioRecord? = null
     private var muxer: MediaMuxer? = null
 
+    /** Audio for this take: [config]'s choice unless [setupMuxerAndAudio] overrides it at record time. */
+    private var audioOn = config.audioEnabled
+
     @Volatile private var muxerStarted = false
     private var videoTrackIndex = -1
     private var audioTrackIndex = -1
@@ -148,11 +151,13 @@ class Camera2RecordingCore(
     fun setupMuxerAndAudio(
         outputFile: File,
         orientationDegrees: Int = config.orientationDegrees,
+        audioEnabled: Boolean = config.audioEnabled,
     ) {
         if (videoCodec == null) configureVideoCodec()
         audioTrackExpected = false
         audioMuxerRejected = false
-        if (config.audioEnabled) {
+        audioOn = audioEnabled
+        if (audioOn) {
             val mime = AudioEncoderPolicy.resolveAudioMime(
                 opusEncoderAvailable = CodecSupport.isOpusAudioEncoderAvailable,
             )
@@ -341,7 +346,7 @@ class Camera2RecordingCore(
     /** AudioRecord (mono) -> Opus encoder input buffers, with codec timestamps. No-op without audio. */
     fun startAudio() {
         // No Opus encoder (or audio not requested): nothing to feed.
-        if (!config.audioEnabled || !audioTrackExpected) return
+        if (!audioOn || !audioTrackExpected) return
         val minBuffer = AudioRecord.getMinBufferSize(
             config.audioSampleRate,
             AudioFormat.CHANNEL_IN_MONO,

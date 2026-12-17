@@ -19,6 +19,7 @@ import com.vayunmathur.camera.platform.camera2.RawRingConfig
 import com.vayunmathur.camera.platform.camera2.RawRingGate
 import com.vayunmathur.camera.platform.camera2.ReprocessRingConfig
 import com.vayunmathur.camera.platform.camera2.ReprocessRingGate
+import com.vayunmathur.camera.platform.camera2.setRecordingSurface
 import com.vayunmathur.library.log.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -37,6 +38,8 @@ internal class Camera2PreviewSession(
     private val lensFacing: LensFacing?,
     onError: (String) -> Unit = {},
     private val analysisConsumer: com.vayunmathur.camera.platform.camera2.AnalysisConsumer? = null,
+    /** The encoder surface a new session starts out with (video mode), read at build time. */
+    private val recordingSurface: () -> android.view.Surface? = { null },
 ) {
     val executor = Camera2Executor("Camera2Preview-${lensFacing?.name ?: "unknown"}")
 
@@ -45,7 +48,8 @@ internal class Camera2PreviewSession(
         private set
 
     @Volatile
-    private var resolvedCameraId: String? = null
+    internal var resolvedCameraId: String? = null
+        private set
 
     @Volatile
     private var closed = false
@@ -129,7 +133,7 @@ internal class Camera2PreviewSession(
             .selectSessionPreviewSize(FrameSize(width, height), snapshot, bridge.displayRotationDegrees)
     }
 
-    private fun pinPreviewStream(requested: FrameSize) {
+    internal fun pinPreviewStream(requested: FrameSize) {
         val snapshot = facadeSnapshot ?: return
         val selected = com.vayunmathur.camera.platform.camera2.StreamSelection
             .selectSessionPreviewSize(requested, snapshot, bridge.displayRotationDegrees)
@@ -263,7 +267,7 @@ internal class Camera2PreviewSession(
                     }
                 }
             },
-        )
+        ).also { it.setRecordingSurface(recordingSurface()) }
     }
 
     /** Closes the failed session and builds the next profile rung; null when exhausted/closed. */

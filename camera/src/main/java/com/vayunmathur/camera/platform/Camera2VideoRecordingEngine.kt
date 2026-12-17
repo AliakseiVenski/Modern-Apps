@@ -510,7 +510,7 @@ class Camera2VideoRecordingEngine(
      * camera thread. Without this, zoom gestures during a recording updated
      * only the ViewModel flow and the encoder kept the record-press framing.
      */
-    fun setZoomRatio(ratio: Float) {
+    override fun setZoomRatio(ratio: Float) {
         currentZoomRatio = com.vayunmathur.camera.platform.camera2.RecordingZoomPolicy
             .clampedRatio(ratio, lensSnapshot)
         val handler = cameraHandler ?: return
