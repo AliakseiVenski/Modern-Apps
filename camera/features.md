@@ -14,17 +14,17 @@
 ## Planned
 - Codec choice limited to lens- and encoder-supported options; cinematic stays 30 fps.
 - Stabilization: software EIS toggle for video; holds frame steady using preview stabilization when available, falls back to standard video stabilization, plus OIS where listed; turned off records raw unstabilized video.
-- HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
 - Shutter lock: locks exposure time to 1/fps so frame rate cannot sag in the dark; lets ISO absorb brightness changes instead.
 - ISO limit: caps the maximum ISO the camera can use; pills show biggest first, "Auto" means no ceiling.
-- Camera open: remembers the working output profile per lens and mode; rejected richer profiles are not retried every launch.
-- Custom zoom stops: add/remove in Settings as ratios relative to the 1x lens (e.g. .5, 1, 3).
 - Quick menu: floating panel over the viewfinder with resolution, frame rate, stabilization, HDR, ISO limit / shutter lock, debug overlay toggles.
 - Settings groups: settings organized into Video, Photo, Photo and video, System sections with thin dividers.
 - Debug overlay: add the active stabilization mode.
 - Lens init: keep camera characteristics across app restarts (today they are cached per process only).
 
 ## Optional / To-verify
+- HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
+- Camera open: remembers the working output profile per lens and mode; rejected richer profiles are not retried every launch.
+- Custom zoom stops: add/remove in Settings as ratios relative to the 1x lens (e.g. .5, 1, 3).
 - Record video on the viewfinder session; starting a take does not reopen the camera.
 - Zoom, torch, exposure compensation, tap focus and AE lock keep working during a take.
 - Duplicate lenses sharing the same physical camera are collapsed into one entry.
