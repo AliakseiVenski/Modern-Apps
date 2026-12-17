@@ -284,7 +284,10 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     params.constantFpsVendor?.let { applyConstantFps(it) }
         if (params.afRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AF_REGIONS, params.afRegions.map { it.toMeteringRectangle() }.toTypedArray())
-            if (includeTriggers) set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+            // START in a continuous mode locks focus until a CANCEL that never comes (and in
+            // CONTINUOUS_VIDEO freezes the lens where it is); CANCEL restarts the continuous scan,
+            // now weighted to the new region.
+            if (includeTriggers) set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
         }
         if (params.aeRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AE_REGIONS, params.aeRegions.map { it.toMeteringRectangle() }.toTypedArray())
@@ -703,6 +706,7 @@ private class AndroidCaptureSessionHandle(
 
     private var lastAfRegions: List<MeteringRegion> = emptyList()
     private var lastAeRegions: List<MeteringRegion> = emptyList()
+    private var lastAfLocked = false
 
     override fun setRepeatingStreaming(
         params: ResolvedRequestParams,
@@ -733,11 +737,13 @@ private class AndroidCaptureSessionHandle(
         session.setRepeatingRequest(builder.build(), captureCallback, handler)
         // Fire AF/AE triggers as a one-shot capture only when metering regions are newly set/changed
         // (putting START triggers in a repeating request restarts AF/AE on every frame).
-        val triggerNeeded =
+        val lockLifted = lastAfLocked && params.afLockDistance == null && params.afRegions.isNotEmpty()
+        val triggerNeeded = lockLifted ||
             (params.afRegions.isNotEmpty() && params.afRegions != lastAfRegions) ||
-                (params.aeRegions.isNotEmpty() && params.aeRegions != lastAeRegions)
+            (params.aeRegions.isNotEmpty() && params.aeRegions != lastAeRegions)
         lastAfRegions = params.afRegions
         lastAeRegions = params.aeRegions
+        lastAfLocked = params.afLockDistance != null
         if (triggerNeeded) {
             runCatching {
                 val triggerBuilder = device.createCaptureRequest(template)

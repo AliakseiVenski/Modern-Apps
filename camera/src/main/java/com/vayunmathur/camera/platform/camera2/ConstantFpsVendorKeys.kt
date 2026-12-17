@@ -19,9 +19,6 @@ enum class ConstantFpsStabilization {
     /** No EIS, smart EIS key 0; OIS stays at the camera's default (on). */
     OFF,
 
-    /** Motorola's smart EIS key only; video stabilization stays off. */
-    SMART_EIS,
-
     /** Smart EIS key plus `CONTROL_VIDEO_STABILIZATION_MODE_ON` (what the stock app sends). */
     EIS,
 }

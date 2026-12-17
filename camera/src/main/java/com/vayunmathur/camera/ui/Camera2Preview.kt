@@ -26,6 +26,7 @@ import com.vayunmathur.camera.platform.camera2.Camera2IdResolution
 import com.vayunmathur.camera.platform.camera2.Camera2IdResolver
 import com.vayunmathur.camera.platform.camera2.Camera2Session
 import com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
+import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.camera.platform.camera2.FrameSize
 import com.vayunmathur.camera.platform.camera2.OnceErrorReporter
 import com.vayunmathur.camera.platform.camera2.PreviewSurfaceBridge
@@ -135,8 +136,15 @@ internal fun Camera2Preview(
     LaunchedEffect(session, exposureCompEv) {
         session?.setExposureCompEv(exposureCompEv)
     }
+    var appliedStabilization by remember(session) { mutableStateOf<ConstantFpsStabilization?>(null) }
     LaunchedEffect(session, previewFps, constantFps, constantFpsStabilization) {
-        session?.setPreviewFps(previewFps, constantFps, constantFpsStabilization)
+        val live = session ?: return@LaunchedEffect
+        live.setPreviewFps(previewFps, constantFps, constantFpsStabilization)
+        // A stabilization change is a session-parameter change; applying it in flight can hang the HAL
+        // for many seconds, so it goes through a clean reconfigure.
+        val changed = appliedStabilization.let { it != null && it != constantFpsStabilization }
+        appliedStabilization = constantFpsStabilization
+        if (changed && constantFps) sessionHolder.reopen()
     }
     LaunchedEffect(session, flashSetting) {
         session?.setFlashSetting(flashSetting)

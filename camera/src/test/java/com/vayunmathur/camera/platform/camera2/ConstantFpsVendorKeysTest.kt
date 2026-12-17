@@ -37,8 +37,8 @@ class ConstantFpsVendorKeysTest {
         assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withEis, eis)?.eis)
         // The lens does not list video stabilization: nothing to turn on.
         assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola, eis)?.eis)
-        // Only the EIS option turns video stabilization on; smart EIS and None never do.
-        for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.SMART_EIS)) {
+        // Only the EIS option turns video stabilization on.
+        for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.NO_OIS)) {
             assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, withEis, option)?.eis, "$option")
         }
     }

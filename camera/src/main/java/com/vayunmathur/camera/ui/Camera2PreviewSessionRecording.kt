@@ -1,7 +1,6 @@
 package com.vayunmathur.camera.ui
 
 import android.view.Surface
-import com.vayunmathur.camera.platform.camera2.FrameSize
 import com.vayunmathur.camera.platform.camera2.setRecordingSurface
 
 /**
@@ -11,13 +10,7 @@ import com.vayunmathur.camera.platform.camera2.setRecordingSurface
  */
 internal fun Camera2PreviewSession.applyRecordingSurface(surface: Surface?) {
     val live = session ?: return
-    val cameraId = resolvedCameraId ?: return
-    if (live.recordingDropped || live.recordingSurface === surface) return
+    if (resolvedCameraId == null || live.recordingDropped || live.recordingSurface === surface) return
     live.setRecordingSurface(surface)
-    val view = bridge.state
-    val viewSurface = view.surface ?: return
-    val size = FrameSize(view.width, view.height)
-    pinPreviewStream(size)
-    live.close()
-    live.open(cameraId = cameraId, surface = viewSurface, requestedSize = size)
+    reopen()
 }
