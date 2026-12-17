@@ -38,7 +38,7 @@ fun CameraVideoSettings(
     modifier: Modifier = Modifier,
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
-    constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+    constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
 ) {
     Column(modifier = modifier) {

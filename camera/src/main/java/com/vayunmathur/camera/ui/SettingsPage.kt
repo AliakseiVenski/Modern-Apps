@@ -245,7 +245,7 @@ internal fun CameraSettingsContent(
     onVideoFrameRateChange: (Int) -> Unit = {},
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
-    constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+    constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
     debugOverlayEnabled: Boolean = false,
     onDebugOverlayChange: (Boolean) -> Unit = {},

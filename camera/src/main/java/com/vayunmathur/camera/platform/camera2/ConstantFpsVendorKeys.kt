@@ -60,7 +60,7 @@ object ConstantFpsVendorKeys {
     data class Values(
         val fps: Int,
         val keys: Set<String>,
-        val stabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+        val stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
         val eis: Boolean = false,
     )
 
@@ -69,7 +69,7 @@ object ConstantFpsVendorKeys {
         constantFps: Boolean,
         fps: Int?,
         snapshot: LensCharacteristicsSnapshot,
-        stabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+        stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     ): Values? =
         if (constantFps && fps != null && snapshot.constantFpsVendorKeys.isNotEmpty()) {
             Values(

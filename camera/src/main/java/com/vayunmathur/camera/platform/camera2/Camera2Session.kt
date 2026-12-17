@@ -269,7 +269,7 @@ class Camera2Session(
     fun setPreviewFps(
         fps: Int?,
         constantFps: Boolean = false,
-        stabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+        stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     ) {
         executor.execute {
             if (controls.previewFps == fps && controls.constantFps == constantFps &&

@@ -39,7 +39,7 @@ data class Camera2ControlState(
     /** Keep [previewFps] constant in the dark via [ConstantFpsVendorKeys] where the lens has them. */
     val constantFps: Boolean = false,
     /** Stabilization the constant-fps request asks for (only read while [constantFps]). */
-    val constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.EIS,
+    val constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()

@@ -17,8 +17,11 @@ internal class CameraEventLog {
     private var aeState: Int? = null
     private var videoStabilization: Int? = null
     private var opticalStabilization: Int? = null
+    private var lastTimestampNs: Long? = null
+    private var typicalIntervalNs = 0.0
 
     fun onResult(result: CaptureResult) {
+        logFrameGap(result)
         val changes = mutableListOf<String>()
         fun <T> track(name: String, now: T?, previous: T?, store: (T?) -> Unit) {
             if (now == null || now == previous) return
@@ -38,12 +41,43 @@ internal class CameraEventLog {
             "ois", result.get(CaptureResult.LENS_OPTICAL_STABILIZATION_MODE), opticalStabilization,
         ) { opticalStabilization = it }
         if (changes.isEmpty()) return
+        Log.status("CameraEvents", "${changes.joinToString(", ")} | ${exposureSummary(result)}")
+    }
+
+    /**
+     * Logs `frame gap` when a frame arrives much later than the running typical interval: a
+     * dropped or delayed frame, as opposed to an exposure step. The interval is tracked from
+     * sensor timestamps (an average that a single gap barely moves).
+     */
+    private fun logFrameGap(result: CaptureResult) {
+        val timestamp = result.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
+        val previous = lastTimestampNs
+        lastTimestampNs = timestamp
+        if (previous == null) return
+        val interval = (timestamp - previous).toDouble()
+        if (typicalIntervalNs > 0.0 && interval > typicalIntervalNs * GAP_FACTOR && interval > MIN_GAP_NS) {
+            Log.status(
+                "CameraEvents",
+                "frame gap ${"%.1f".format(interval / 1_000_000.0)} ms " +
+                    "(typical ${"%.1f".format(typicalIntervalNs / 1_000_000.0)} ms) | ${exposureSummary(result)}",
+            )
+        } else {
+            typicalIntervalNs = if (typicalIntervalNs == 0.0) interval else typicalIntervalNs * 0.95 + interval * 0.05
+        }
+    }
+
+    private fun exposureSummary(result: CaptureResult): String {
         val exposureNs = result.get(CaptureResult.SENSOR_EXPOSURE_TIME)
-        Log.status(
-            "CameraEvents",
-            "${changes.joinToString(", ")} | shutter=1/${exposureNs?.let { 1_000_000_000L / it }} " +
-                "iso=${result.get(CaptureResult.SENSOR_SENSITIVITY)} " +
-                "focusDistance=${result.get(CaptureResult.LENS_FOCUS_DISTANCE)}",
-        )
+        return "shutter=1/${exposureNs?.let { 1_000_000_000L / it }} " +
+            "iso=${result.get(CaptureResult.SENSOR_SENSITIVITY)} " +
+            "focusDistance=${result.get(CaptureResult.LENS_FOCUS_DISTANCE)}"
+    }
+
+    private companion object {
+        /** A frame this many times later than typical counts as a gap. */
+        const val GAP_FACTOR = 1.5
+
+        /** Ignore gaps under 20 ms: normal jitter of a 30-60 fps stream. */
+        const val MIN_GAP_NS = 20_000_000.0
     }
 }

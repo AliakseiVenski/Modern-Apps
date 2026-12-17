@@ -80,7 +80,7 @@ data class CustomRecordingConfig(
     val constantFps: Boolean = false,
     /** Stabilization the constant-fps request asks for, fixed for the take. */
     val constantFpsStabilization: com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization =
-        com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.EIS,
+        com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF,
 )
 
 /** Read-back summary of a finished file (see [Camera2VideoRecordingEngine.validateOutput]). */

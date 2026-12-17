@@ -234,7 +234,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
 
     /** How much stabilization the constant-frame-rate request asks for (Settings chips while it is on). */
     internal val constantFpsStabilizationMutable =
-        MutableStateFlow(com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.EIS)
+        MutableStateFlow(com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF)
     val constantFpsStabilization = constantFpsStabilizationMutable.asStateFlow()
     /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
     internal val manualVideoBitrateMutable =

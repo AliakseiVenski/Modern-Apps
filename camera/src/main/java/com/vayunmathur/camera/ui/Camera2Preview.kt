@@ -79,7 +79,7 @@ internal fun Camera2Preview(
     previewFps: Int? = null,
     constantFps: Boolean = false,
     constantFpsStabilization: com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization =
-        com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.EIS,
+        com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF,
     onSessionChanged: (Camera2Session?) -> Unit = {},
     onError: (String) -> Unit = {},
     /** Called once when the bind is first requested (startup ordering log). */
