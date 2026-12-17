@@ -359,9 +359,12 @@ object StreamSelection {
 
     /**
      * The preview size one session will actually configure for
-     * [requested]: [supportedPreviewSizes] with the LIMITED 1080p cap
-     * applied (the guaranteed-combination ceiling from
-     * [planSessionStreams]), then [selectPreviewSizeForView] (the request
+     * [requested]: [supportedPreviewSizes] capped at 1080p on every
+     * hardware level (the LIMITED guaranteed-combination ceiling from
+     * [planSessionStreams]; on FULL/LEVEL_3 a covering size for a
+     * high-density screen is ~3264x1836, which costs ISP bandwidth and
+     * power for no visible gain on a phone viewfinder), then
+     * [selectPreviewSizeForView] (the request
      * is a view size; supported sizes are sensor-oriented). This is the
      * single selection both the session (validation) and the preview
      * surface (buffer pinning in `PreviewSurfaceBridge`) must agree on —
@@ -375,13 +378,9 @@ object StreamSelection {
         displayRotationDegrees: Int = 0,
     ): FrameSize? {
         val allSupported = supportedPreviewSizes(snapshot)
-        val supported = if (isLimitedOrLower(snapshot)) {
-            allSupported.filter {
-                it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS
-            }.ifEmpty { allSupported }
-        } else {
-            allSupported
-        }
+        val supported = allSupported
+            .filter { it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS }
+            .ifEmpty { allSupported }
         return selectPreviewSizeForView(
             requested, supported,
             snapshot.sensorOrientationDegrees, displayRotationDegrees, snapshot.lensFacing,

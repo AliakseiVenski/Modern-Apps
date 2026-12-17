@@ -196,6 +196,25 @@ class StreamSelectionTest {
         assertTrue(selected!!.area.toLong() <= StreamSelection.LIMITED_STREAM_MAX_PIXELS)
     }
 
+    @Test fun level3PreviewIsCappedAt1080pToo() {
+        // Pixel LEVEL_3 lens, 16:9 video box of 1264x2247: the smallest
+        // covering 16:9 size is 3264x1836; the viewfinder takes 1920x1080.
+        val snapshot = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            lensFacingRaw = android.hardware.camera2.CameraMetadata.LENS_FACING_BACK,
+            hardwareLevel = android.hardware.camera2.CameraMetadata
+                .INFO_SUPPORTED_HARDWARE_LEVEL_3,
+            sensorOrientationDegrees = 90,
+            surfaceTextureSizes = listOf(
+                Size(4000, 3000), Size(3264, 1836), Size(1920, 1080), Size(1440, 1080),
+            ),
+        ).snapshot
+        assertEquals(
+            FrameSize(1920, 1080),
+            StreamSelection.selectSessionPreviewSize(FrameSize(1264, 2247), snapshot),
+        )
+    }
+
     @Test fun portraitViewSelectsNativeSensorAspectNotSquare() {
         // Pixel 9 Pro regression: the HAL lists a square 1080x1080 size.
         // The view request is display-oriented (1344x1792, 3:4 portrait)

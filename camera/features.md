@@ -8,7 +8,7 @@
 - Remember last used mode (photo/video); back-camera-only modes (panorama, photosphere, slo-mo) are not restored.
 - Debug overlay (Settings toggle): measured vs target fps, shutter, ISO, focal length, resolution, codec, bitrate.
 - Gallery button: opens the last capture, or the newest live item in the save folder when the last capture was deleted or trashed; the thumbnail refreshes on every return to the app.
-- Viewfinder: fills the screen under the controls with a 16:9 box in video mode; stays undistorted after returning from the gallery, another app or the home screen.
+- Viewfinder: fills the screen under the controls with a 16:9 box in video mode; stays undistorted after returning from the gallery, another app or the home screen. The preview stream is capped at 1080p on every lens (was 3264x1836 on Pixel LEVEL_3 lenses) to save ISP bandwidth and power.
 - Lens init: camera characteristics, extension support and the camera id list are read from the HAL once per app process and reused by every session build, mode switch and recording start. Still outputs are capped at 12.6 MP so HALs that list 50-200 MP sizes in the default map do not slow every configure. `CameraInitTiming` logcat lines time each stage (`adb logcat -s CameraInitTiming`).
 
 ## Planned
