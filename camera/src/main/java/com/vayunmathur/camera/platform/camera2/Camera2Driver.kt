@@ -299,9 +299,8 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
         }
         if (params.aeRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AE_REGIONS, params.aeRegions.map { it.toMeteringRectangle() }.toTypedArray())
-            if (includeTriggers) {
-                set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_START)
-            }
+            // No precapture trigger: on this HAL a precapture sequence (aeState 5) stalled the preview
+            // for 2-6 s, and the AE region alone meters the tap in the repeating request.
         }
 }
 
