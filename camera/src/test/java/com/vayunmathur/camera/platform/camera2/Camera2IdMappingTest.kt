@@ -129,6 +129,8 @@ class Camera2IdMappingTest {
 @RunWith(RobolectricTestRunner::class)
 class CharacteristicsFacadeMappingTest {
 
+    @org.junit.Before fun resetCaches() = CharacteristicsFacade.clearCaches()
+
     private fun characteristicsWithFacing(facing: Int): CameraCharacteristics {
         val chars = ShadowCameraCharacteristics.newCameraCharacteristics()
         Shadows.shadowOf(chars).set(CameraCharacteristics.LENS_FACING, facing)

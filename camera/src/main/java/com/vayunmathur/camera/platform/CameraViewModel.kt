@@ -764,6 +764,10 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     // Video recording + panorama live in CameraVideoRecording.kt as extensions.
 
     override fun onCleared() {
+        // The tap is a process-wide singleton; drop our callback so it stops pinning this ViewModel.
+        if (com.vayunmathur.camera.platform.camera2.CameraPreviewTap.listener === aeSnapshotCallback) {
+            com.vayunmathur.camera.platform.camera2.CameraPreviewTap.listener = null
+        }
         unregisterLevelSensor()
         clearMotionFrames()
         panoramaEngine.stopSweep()

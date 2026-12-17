@@ -1,22 +1,35 @@
 # Camera features
 
-## Primary
-- Resolution, frame rate and codec: choose from lens- and encoder-supported options (4K / 1080p / 720p); automatic frame rate prefers 60 fps when supported, otherwise 30; cinematic stays 30 fps.
-- Bitrate: automatic bitrate adapts to scene motion, free storage and heat; manual bitrate slider (Mbps) caps at 100 Mbps for UHD and 30 Mbps below.
+## Done
+- Resolution: 4K or FHD in Settings; recording steps down the 4K > FHD > HD > SD ladder when the lens or encoder cannot take the pick.
+- Frame rate: 30 or 60 fps in Settings. 60 fps is used only when the lens advertises a fixed 60 fps AE range and the encoder takes 60 fps at the chosen size; otherwise the take records at 30 fps with a note. The video-mode viewfinder runs at the same rate.
+- Bitrate: Auto adapts to scene motion, free storage and heat; manual slider per resolution, 10-50 Mbps for 4K and 5-30 Mbps for FHD. A manual value holds for the whole take (motion never moves it); low storage or heat can still cap it.
+- Zoom stops: defaults are wide, 1x, 3x (fixed list, no custom stops yet).
+- Remember last used mode (photo/video); back-camera-only modes (panorama, photosphere, slo-mo) are not restored.
+- Debug overlay (Settings toggle): measured vs target fps, shutter, ISO, focal length, resolution, codec, bitrate.
+- Gallery button: opens the last capture, or the newest live item in the save folder when the last capture was deleted or trashed; the thumbnail refreshes on every return to the app.
+- Viewfinder: fills the screen under the controls with a 16:9 box in video mode; stays undistorted after returning from the gallery, another app or the home screen.
+- Lens init: camera characteristics, extension support and the camera id list are read from the HAL once per app process and reused by every session build, mode switch and recording start. Still outputs are capped at 12.6 MP so HALs that list 50-200 MP sizes in the default map do not slow every configure. `CameraInitTiming` logcat lines time each stage (`adb logcat -s CameraInitTiming`).
+
+## Planned
+- Codec choice limited to lens- and encoder-supported options; cinematic stays 30 fps.
 - Stabilization: software EIS toggle for video; holds frame steady using preview stabilization when available, falls back to standard video stabilization, plus OIS where listed; turned off records raw unstabilized video.
 - HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
 - Shutter lock: locks exposure time to 1/fps so frame rate cannot sag in the dark; lets ISO absorb brightness changes instead.
 - ISO limit: caps the maximum ISO the camera can use; pills show biggest first, "Auto" means no ceiling.
 - Camera open: remembers the working output profile per lens and mode; rejected richer profiles are not retried every launch.
-- Zoom stops: defaults are wide, 1x, 3x; custom stops can be added/removed in Settings as ratios relative to the 1x lens (e.g. .5, 1, 3).
+- Custom zoom stops: add/remove in Settings as ratios relative to the 1x lens (e.g. .5, 1, 3).
 - Quick menu: floating panel over the viewfinder with resolution, frame rate, stabilization, HDR, ISO limit / shutter lock, debug overlay toggles.
 - Settings groups: settings organized into Video, Photo, Photo and video, System sections with thin dividers.
-- Remember last used mode (photo/video)
-- Debug overlay: shows measured vs target fps, shutter, ISO, focal length, resolution, codec, bitrate, stabilization.
+- Debug overlay: add the active stabilization mode.
+- Lens init: keep camera characteristics across app restarts (today they are cached per process only).
 
 ## Optional / To-verify
 - Record video on the viewfinder session; starting a take does not reopen the camera.
 - Zoom, torch, exposure compensation, tap focus and AE lock keep working during a take.
 - Duplicate lenses sharing the same physical camera are collapsed into one entry.
 - Lens switching during a take: tapping a zoom stop during recording glides the ratio smoothly instead of jumping instantly between lenses.
-- RAW stream is disabled (`RawRingGate.ENABLED = false` in `platform/camera2/RawRingSource.kt`). Needed because RAW configure fails with `DataSpace override not allowed for format 0x20`, which caused lens hangs, gallery-return viewfinder warp and slow lens init. Cost: night mode loses the RAW burst merge. Revisit later.
+
+## Disabled
+- RAW stream (`RawRingGate.ENABLED = false` in `platform/camera2/RawRingSource.kt`). RAW configure fails with `DataSpace override not allowed for format 0x20`, which caused lens hangs and slow lens init. Cost: night mode loses the RAW burst merge. Revisit later.
+- Reprocess ZSL ring (`ReprocessRingGate.ENABLED = false` in `platform/camera2/ReprocessRing.kt`). A reprocessable capture session (input stream + YUV ring) configures noticeably slower on many HALs, so it is off to speed up lens init. Cost: stills take the direct capture path instead of handing back an already-exposed ring frame, so shutter lag is a little higher. Revisit with `CameraInitTiming` numbers.

@@ -46,7 +46,7 @@ fun Int.toLensFacing(): LensFacing? = when (this) {
  */
 fun enumerateLenses(manager: CameraManager): List<PhysicalLens> {
     val topLevelIds = try {
-        manager.cameraIdList.toList()
+        com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.cameraIds(manager)
     } catch (e: RuntimeException) {
         Log.status("LensSelector", "cameraIdList failed during lens enumeration", e)
         return emptyList()
@@ -105,7 +105,7 @@ private fun readRawLensOrThrow(
     cameraId: String,
     isLogicalCamera: Boolean,
 ): RawLens? {
-    val chars = manager.getCameraCharacteristics(cameraId)
+    val chars = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.characteristics(manager, cameraId)
     val facing = when (
         chars.get(CameraCharacteristics.LENS_FACING)
     ) {
@@ -180,8 +180,14 @@ private data class RawLens(
 fun CameraViewModel.ensureLensesEnumerated() {
     if (availableLensesMutable.value.isNotEmpty()) return
     val manager = app.getSystemService(CameraManager::class.java) ?: return
+    val enumerateStart = android.os.SystemClock.elapsedRealtime()
     val all = try {
-        enumerateLenses(manager)
+        enumerateLenses(manager).also {
+            Log.status(
+                "CameraInitTiming",
+                "lens enumeration ${android.os.SystemClock.elapsedRealtime() - enumerateStart}ms lenses=${it.size}",
+            )
+        }
     } catch (e: IllegalStateException) {
         Log.status("LensSelector", "Lens enumeration failed; sessions fall back to facing-only selectors", e)
         emptyList()

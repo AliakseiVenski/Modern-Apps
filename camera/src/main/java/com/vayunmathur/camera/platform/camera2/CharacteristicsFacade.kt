@@ -509,9 +509,12 @@ class CharacteristicsFacade private constructor(
          * to an empty list on older releases or on any HAL failure.
          */
         fun fromCameraManager(manager: CameraManager, cameraId: String): CharacteristicsFacade {
-            val chars = manager.getCameraCharacteristics(cameraId)
+            facadeCache[cameraId]?.let { return it }
+            val start = android.os.SystemClock.elapsedRealtime()
+            val chars = characteristics(manager, cameraId)
             var extensions: List<Int> = emptyList()
             var support: Map<Int, ExtensionModeSupport> = emptyMap()
+            var extensionProbeFailed = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 runCatching {
                     val extChars = manager.getCameraExtensionCharacteristics(cameraId)
@@ -537,10 +540,49 @@ class CharacteristicsFacade private constructor(
                 }.onFailure {
                     extensions = emptyList()
                     support = emptyMap()
+                    extensionProbeFailed = true
                 }
             }
-            return fromCharacteristics(cameraId, chars, extensions, support)
+            val facade = fromCharacteristics(cameraId, chars, extensions, support)
+            // A failed extension probe may be transient (service still binding): retry next time.
+            if (!extensionProbeFailed) facadeCache[cameraId] = facade
+            com.vayunmathur.library.log.Log.status(
+                "CameraInitTiming",
+                "facade id=$cameraId built in ${android.os.SystemClock.elapsedRealtime() - start}ms " +
+                    "extensions=${extensions.size} cached=${!extensionProbeFailed}",
+            )
+            return facade
         }
+
+        /**
+         * Process-wide caches. Characteristics, extension support and the id
+         * list are fixed for a boot, so each id is read from the HAL once per
+         * process instead of on every session build, mode glue and recording
+         * start. shortcut: the id list never refreshes, so a USB camera
+         * attached later is not seen until the app process restarts.
+         */
+        private val facadeCache = java.util.concurrent.ConcurrentHashMap<String, CharacteristicsFacade>()
+        private val characteristicsCache =
+            java.util.concurrent.ConcurrentHashMap<String, CameraCharacteristics>()
+
+        @Volatile
+        private var cameraIdsCache: List<String>? = null
+
+        @androidx.annotation.VisibleForTesting
+        internal fun clearCaches() {
+            facadeCache.clear()
+            characteristicsCache.clear()
+            cameraIdsCache = null
+        }
+
+        /** Cached `CameraManager.cameraIdList`; throws like the platform call on failure. */
+        fun cameraIds(manager: CameraManager): List<String> =
+            cameraIdsCache ?: manager.cameraIdList.toList().also { cameraIdsCache = it }
+
+        /** Cached `getCameraCharacteristics`; failures are not cached and throw like the platform call. */
+        fun characteristics(manager: CameraManager, cameraId: String): CameraCharacteristics =
+            characteristicsCache[cameraId]
+                ?: manager.getCameraCharacteristics(cameraId).also { characteristicsCache[cameraId] = it }
 
         /**
          * Every id in `manager.cameraIdList` paired with its `LENS_FACING`,
@@ -551,7 +593,7 @@ class CharacteristicsFacade private constructor(
          */
         fun cameraIdFacings(manager: CameraManager): List<CameraIdFacing> {
             val ids = try {
-                manager.cameraIdList.toList()
+                cameraIds(manager)
             } catch (e: RuntimeException) {
                 // IllegalArgumentException / ServiceSpecificException from a
                 // misbehaving HAL: no list, no mapping, error path upstream.
@@ -559,7 +601,7 @@ class CharacteristicsFacade private constructor(
             }
             return ids.map { id ->
                 val facingRaw = try {
-                    manager.getCameraCharacteristics(id)
+                    characteristics(manager, id)
                         .get(CameraCharacteristics.LENS_FACING)
                 } catch (e: RuntimeException) {
                     null

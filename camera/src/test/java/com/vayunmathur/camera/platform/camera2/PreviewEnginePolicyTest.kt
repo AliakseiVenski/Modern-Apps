@@ -32,9 +32,9 @@ class PreviewEnginePolicyTest {
         }
     }
 
-    @Test fun ringGatesDefaultOn() {
-        assertTrue(ReprocessRingGate.ENABLED)
-        assertTrue(RawRingGate.ENABLED)
+    @Test fun ringGatesOffForFastLensInit() {
+        assertFalse(ReprocessRingGate.ENABLED)
+        assertFalse(RawRingGate.ENABLED)
     }
 
     @Test fun fallbackLatchIsOneShotPerBindKey() {

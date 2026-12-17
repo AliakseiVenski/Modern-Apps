@@ -159,7 +159,7 @@ class RawImageReaderOutput(
     }
 }
 
-/** Gate for the RAW ring output. Default ON, mirroring [ReprocessRingGate]. */
+/** Gate for the RAW ring output. OFF: RAW configure fails on this HAL (see camera/features.md). */
 object RawRingGate {
     const val ENABLED: Boolean = false
 }

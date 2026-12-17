@@ -134,6 +134,17 @@ class Camera2Session(
         val requestedSize: FrameSize,
     )
 
+    /** Lens-init timing: ms since this open's `openCamera` call, logged under `CameraInitTiming`. */
+    private var initStartMs = 0L
+    private var firstFrameLogged = true
+
+    private fun logInitTiming(stage: String) {
+        com.vayunmathur.library.log.Log.status(
+            "CameraInitTiming",
+            "session ${snapshot.cameraId}: $stage +${android.os.SystemClock.elapsedRealtime() - initStartMs}ms",
+        )
+    }
+
     @Volatile
     private var latestPreviewMeta: RawStillMetadata? = null
     internal var pendingStill: PendingStill? = null
@@ -218,6 +229,9 @@ class Camera2Session(
             }
             val gen = stateMachine.generation
             deviceCallbackGeneration = gen
+            initStartMs = android.os.SystemClock.elapsedRealtime()
+            firstFrameLogged = false
+            logInitTiming("openCamera id=$cameraId preview=$selected")
             runCatching {
                 driver.openCamera(cameraId, DeviceCallbackImpl(gen))
             }.onFailure {
@@ -524,6 +538,10 @@ class Camera2Session(
     }
 
     private fun onPreviewResult(raw: RawStillMetadata) {
+        if (!firstFrameLogged) {
+            firstFrameLogged = true
+            logInitTiming("first preview frame")
+        }
         val timestamp = raw.sensorTimestampNs ?: return
         latestPreviewTimestampNs = timestamp
         latestPreviewMeta = raw
@@ -674,6 +692,7 @@ class Camera2Session(
                 return
             }
             this@Camera2Session.device = device
+            logInitTiming("device opened")
             configureSession(device, gen)
         }
 
@@ -726,6 +745,7 @@ class Camera2Session(
                 return
             }
             captureSession = session
+            logInitTiming("session configured")
             issueRepeatingRequest()
             com.vayunmathur.library.log.Log.status("Camera2Session", "onConfigured applied gen=$gen preview=$previewSize")
             previewSize?.let { listener?.onStreaming(it) }

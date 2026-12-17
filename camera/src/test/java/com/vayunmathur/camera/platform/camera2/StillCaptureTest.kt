@@ -158,6 +158,15 @@ class StillCaptureTest {
         assertNull(StreamSelection.selectJpegSize(snapshot(jpegSizes = emptyList())))
     }
 
+    @Test fun jpegSizeSelectionSkipsSizesOverTheStillCap() {
+        val sizes = listOf(Size(8160, 6120), Size(4000, 3000), Size(1920, 1080))
+        assertEquals(FrameSize(4000, 3000), StreamSelection.selectJpegSize(snapshot(jpegSizes = sizes)))
+        assertEquals(
+            FrameSize(8160, 6120),
+            StreamSelection.selectJpegSize(snapshot(jpegSizes = listOf(Size(8160, 6120), Size(9000, 6000)))),
+        )
+    }
+
     // -- policy ---------------------------------------------------------------
 
     @Test fun policyPlainPhotoUsesCamera2AndRoutesEverythingElse() {

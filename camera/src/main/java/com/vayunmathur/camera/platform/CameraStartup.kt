@@ -6,6 +6,7 @@ import android.net.Uri
 import com.vayunmathur.library.log.Log
 import android.hardware.camera2.CameraManager
 import android.util.Size
+import com.vayunmathur.camera.data.mediaStoreRelativePath
 import com.vayunmathur.camera.domain.LensFacing
 import com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
 import com.vayunmathur.camera.platform.camera2.HighSpeedPlanner
@@ -60,7 +61,8 @@ internal fun isLiveMediaUri(resolver: android.content.ContentResolver, uri: Uri)
     }.getOrDefault(false)
 }
 
-internal fun latestLiveMediaUri(resolver: android.content.ContentResolver): Uri? {
+/** Newest non-trashed photo/video whose MediaStore `RELATIVE_PATH` starts with [relativePath]. */
+internal fun latestLiveMediaUri(resolver: android.content.ContentResolver, relativePath: String): Uri? {
     if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
     val collection = android.provider.MediaStore.Files.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY)
     return runCatching {
@@ -71,7 +73,7 @@ internal fun latestLiveMediaUri(resolver: android.content.ContentResolver): Uri?
                 "${android.provider.MediaStore.MediaColumns.IS_TRASHED} = 0 AND " +
                 "${android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE} IN (?, ?)",
             arrayOf(
-                "DCIM/Camera%",
+                "$relativePath%",
                 android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE.toString(),
                 android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO.toString(),
             ),
@@ -80,10 +82,16 @@ internal fun latestLiveMediaUri(resolver: android.content.ContentResolver): Uri?
     }.getOrNull()
 }
 
-internal suspend fun CameraViewModel.loadThumbnail(uri: Uri?): Bitmap? = (uri?.takeIf {
-    isLiveMediaUri(app.contentResolver, it)
-} ?: latestLiveMediaUri(app.contentResolver))?.let {
-    withContext(Dispatchers.IO) {
+/** [uri] when it still resolves to a live item, else the newest capture in the save folder. */
+internal fun CameraViewModel.liveCaptureUri(uri: Uri?): Uri? =
+    uri?.takeIf {
+        runCatching { app.contentResolver.getType(it) }.getOrNull() != null &&
+            isLiveMediaUri(app.contentResolver, it)
+    }
+        ?: latestLiveMediaUri(app.contentResolver, saveTargetMutable.value.mediaStoreRelativePath())
+
+internal suspend fun CameraViewModel.loadThumbnail(uri: Uri?): Bitmap? = withContext(Dispatchers.IO) {
+    liveCaptureUri(uri)?.let {
         try {
             app.contentResolver.loadThumbnail(it, Size(THUMBNAIL_SIDE_PX, THUMBNAIL_SIDE_PX), null)
         } catch (e: java.io.IOException) {

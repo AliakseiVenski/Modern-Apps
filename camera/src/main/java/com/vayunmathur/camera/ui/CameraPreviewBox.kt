@@ -81,7 +81,7 @@ internal fun BoxWithConstraintsScope.CameraPreviewBox(
     // window the sensor frame rotates with the device, so use the reciprocal —
     // otherwise a portrait box in a wide window collapses to a narrow strip (#827).
     val previewRatio = previewRatioForWindow(state.previewAspectRatio, maxWidth.value, maxHeight.value)
-    val previewSize = if (maxWidth.value * previewRatio <= maxHeight.value) {
+    val previewSize = if (maxWidth.value / previewRatio <= maxHeight.value) {
         Modifier.fillMaxWidth().aspectRatio(previewRatio)
     } else {
         Modifier.fillMaxHeight().aspectRatio(previewRatio)

@@ -130,14 +130,27 @@ object StreamSelection {
             .map { FrameSize.from(it) }.distinct()
 
     /**
-     * The JPEG still size to configure: the largest the HAL offers (ties on
-     * width, then height), matching CameraX's default highest-resolution
-     * still. Null when the lens reports no JPEG sizes — preview still
-     * works, still capture is unavailable ([StillEnginePolicy] excludes it).
+     * Pixel cap for the JPEG / JPEG_R still outputs (12.6 MP). Some HALs list
+     * 50-200 MP sizes in the default stream map; buffers that large make the
+     * capture session configure slowly on every lens init. Pixels top out at
+     * ~12.5 MP in the default map, so the cap does not change them.
+     */
+    const val MAX_STILL_PIXELS: Long = 4096L * 3072L
+
+    private fun largestStillSize(sizes: List<FrameSize>): FrameSize? {
+        val order = compareBy<FrameSize>({ it.area }, { it.width }, { it.height })
+        return sizes.filter { it.area.toLong() <= MAX_STILL_PIXELS }.maxWithOrNull(order)
+            ?: sizes.minWithOrNull(order)
+    }
+
+    /**
+     * The JPEG still size to configure: the largest the HAL offers at or under
+     * [MAX_STILL_PIXELS] (ties on width, then height), else the smallest over
+     * it. Null when the lens reports no JPEG sizes — preview still works,
+     * still capture is unavailable ([StillEnginePolicy] excludes it).
      */
     fun selectJpegSize(snapshot: LensCharacteristicsSnapshot): FrameSize? =
-        supportedJpegSizes(snapshot)
-            .maxWithOrNull(compareBy({ it.area }, { it.width }, { it.height }))
+        largestStillSize(supportedJpegSizes(snapshot))
 
     /** Supported JPEG_R (Ultra HDR) still sizes in facade order. */
     fun supportedJpegRSizes(snapshot: LensCharacteristicsSnapshot): List<FrameSize> =
@@ -151,8 +164,7 @@ object StreamSelection {
      * still capture falls back to plain JPEG.
      */
     fun selectJpegRSize(snapshot: LensCharacteristicsSnapshot): FrameSize? =
-        supportedJpegRSizes(snapshot)
-            .maxWithOrNull(compareBy({ it.area }, { it.width }, { it.height }))
+        largestStillSize(supportedJpegRSizes(snapshot))
 
     /** Supported YUV_420_888 sizes in facade order (empty = no ring). */
     fun supportedYuvSizes(snapshot: LensCharacteristicsSnapshot): List<FrameSize> =

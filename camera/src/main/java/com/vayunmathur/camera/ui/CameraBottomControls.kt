@@ -4,9 +4,13 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
-import android.provider.MediaStore
 import com.vayunmathur.library.log.Log
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import com.vayunmathur.camera.platform.liveCaptureUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import com.vayunmathur.camera.Route
 import com.vayunmathur.camera.platform.CameraMode
@@ -45,38 +49,31 @@ internal fun CameraBottomControls(
     // A last-capture URI can be stale (image deleted) or absent (nothing shot
     // this session). Verify it still resolves, else open the gallery collection;
     // wrap the whole launch so a missing image never crashes the app.
+    val scope = rememberCoroutineScope()
     val onGallery: () -> Unit = {
-        runCatching {
-            val uri = state.lastCaptureUri?.takeIf {
-                runCatching { context.contentResolver.getType(it) }.getOrNull() != null &&
-                    com.vayunmathur.camera.platform.isLiveMediaUri(context.contentResolver, it)
-            } ?: com.vayunmathur.camera.platform.latestLiveMediaUri(context.contentResolver)
-            if (uri == null) {
-                com.vayunmathur.library.util.AppMessages.show(context.getString(R.string.gallery_nothing_to_show))
-                return@runCatching
+        scope.launch {
+            val uri = withContext(Dispatchers.IO) {
+                runCatching { viewModel.liveCaptureUri(state.lastCaptureUri) }.getOrNull()
             }
-            val baseIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, context.contentResolver.getType(uri) ?: "image/*")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                clipData = ClipData.newRawUri(null, uri)
-            }
-            try {
-                if (!ExternalIntents.launch(context, baseIntent)) {
-                    throw ActivityNotFoundException("System gallery not found")
+            runCatching {
+                if (uri == null) {
+                    com.vayunmathur.library.util.AppMessages.show(context.getString(R.string.gallery_nothing_to_show))
+                    return@runCatching
                 }
-            } catch (_: ActivityNotFoundException) {
-                val fallback = if (uri != null) {
-                    Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, context.contentResolver.getType(uri) ?: "image/*")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        clipData = ClipData.newRawUri(null, uri)
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, context.contentResolver.getType(uri) ?: "image/*")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = ClipData.newRawUri(null, uri)
+                }
+                try {
+                    if (!ExternalIntents.launch(context, viewIntent)) {
+                        throw ActivityNotFoundException("System gallery not found")
                     }
-                } else {
-                    Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                } catch (_: ActivityNotFoundException) {
+                    ExternalIntents.launch(context, Intent.createChooser(viewIntent, null))
                 }
-                ExternalIntents.launch(context, Intent.createChooser(fallback, null))
-            }
-        }.onFailure { Log.status("CameraScreen", "Could not open image viewer", it) }
+            }.onFailure { Log.status("CameraScreen", "Could not open image viewer", it) }
+        }
     }
     // Mode switches rebind the session, which would stop an active recording:
     // gated in the ViewModel and explained here instead of silently killing the take.

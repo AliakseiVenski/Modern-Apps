@@ -80,6 +80,7 @@ internal class Camera2PreviewSession(
         if (liveSession == null || liveCameraId == null) return@PreviewSurfaceBridge
         when (event) {
             is PreviewSurfaceEvent.Available -> {
+                Log.status("CameraInitTiming", "holder $lensFacing: surface available ${event.width}x${event.height}")
                 pinPreviewStream(FrameSize(event.width, event.height))
                 openedStreamSize = selectPreviewFor(event.width, event.height)
                 liveSession.open(
@@ -150,6 +151,7 @@ internal class Camera2PreviewSession(
      */
     suspend fun build() {
         if (session != null || closed) return
+        val buildStart = android.os.SystemClock.elapsedRealtime()
         var built: Camera2Session? = null
         try {
             withContext(Dispatchers.Default) {
@@ -190,6 +192,11 @@ internal class Camera2PreviewSession(
         } catch (e: SecurityException) {
             pendingInitError = "Camera2 preview init failed for facing $lensFacing: ${e.message}"
         }
+        Log.status(
+            "CameraInitTiming",
+            "holder $lensFacing: id resolve + characteristics ${android.os.SystemClock.elapsedRealtime() - buildStart}ms " +
+                "id=$resolvedCameraId ok=${built != null}",
+        )
         if (closed) {
             built?.close()
             return
@@ -246,8 +253,9 @@ internal class Camera2PreviewSession(
                         rebuildInFlight.compareAndSet(false, true)
                     ) {
                         Log.status(
-                            "Camera2Preview",
-                            "profile $profileIndex failed; rebuilding degraded",
+                            "CameraInitTiming",
+                            "holder $lensFacing: profile $profileIndex failed (streamed=$streamed): $message; " +
+                                "rebuilding degraded after the rebuild delay",
                         )
                         rebuildHandler?.invoke()
                     } else if (profileIndex >= MAX_PROFILE_INDEX) {

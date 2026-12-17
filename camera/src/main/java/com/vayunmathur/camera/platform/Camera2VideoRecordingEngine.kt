@@ -404,7 +404,8 @@ class Camera2VideoRecordingEngine(
         }, cameraHandler)
         // Facing check kept explicit: callers pick the id, but a front camera
         // would need mirroring this path does not do.
-        val facing = manager.getCameraCharacteristics(cameraId)
+        val facing = com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
+            .characteristics(manager, cameraId)
             .get(CameraCharacteristics.LENS_FACING)
         Log.debug("Camera2Recorder", "opening camera $cameraId facing=$facing")
     }

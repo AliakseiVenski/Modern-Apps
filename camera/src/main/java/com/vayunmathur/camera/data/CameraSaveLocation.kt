@@ -20,6 +20,21 @@ sealed interface SaveTarget {
     data class SafTree(val treeUri: Uri) : SaveTarget
 }
 
+/**
+ * MediaStore `RELATIVE_PATH` prefix captures land under, e.g. `Pictures/TestCam`.
+ * A SAF tree off primary storage has no MediaStore path, so it falls back to the default.
+ */
+fun SaveTarget.mediaStoreRelativePath(): String = when (this) {
+    SaveTarget.MediaStoreDefault -> DEFAULT_RELATIVE_PATH
+    is SaveTarget.SafTree -> SafDocuments.treeDocumentId(treeUri)
+        ?.split(":", limit = 2)
+        ?.takeIf { it.size == 2 && it[0] == "primary" }
+        ?.get(1)?.trim('/')?.takeIf { it.isNotEmpty() }
+        ?: DEFAULT_RELATIVE_PATH
+}
+
+private const val DEFAULT_RELATIVE_PATH = "DCIM/Camera"
+
 /** DataStore keys for the save-location setting. */
 private const val KEY_SAVE_MODE = "camera_save_mode"
 private const val KEY_SAVE_TREE_URI = "camera_save_tree_uri"

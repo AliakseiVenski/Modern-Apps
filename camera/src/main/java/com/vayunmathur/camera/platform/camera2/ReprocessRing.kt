@@ -18,9 +18,13 @@ import android.hardware.camera2.CameraMetadata
  * unchanged, one instance per format, selected by `RawNightPolicy`.
  */
 
-/** Gate for the ring path. Default ON, mirroring [NightCamera2Gate]. */
+/**
+ * Gate for the ring path. OFF: a reprocessable capture session (input
+ * stream + YUV ring) configures noticeably slower on many HALs and lens
+ * init must stay fast. Stills take the direct capture path instead.
+ */
 object ReprocessRingGate {
-    const val ENABLED: Boolean = true
+    const val ENABLED: Boolean = false
 }
 
 /** Pixel format of one ring. RAW entries exist only as the future slot. */
