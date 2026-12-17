@@ -38,15 +38,28 @@ object ConstantFpsVendorKeys {
     /** The [DYNAMIC_FPS_CONFIG] value for [fps], as the stock app sends it. */
     fun dynamicFpsConfig(fps: Int): FloatArray = floatArrayOf(2f, minOf(30, fps).toFloat(), fps.toFloat())
 
-    /** Writes [values] onto this builder. A key the framework rejects is skipped, never thrown. */
+    /** Keys whose rejection was already logged: a repeating request would repeat the line. */
+    private val loggedFailures = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Writes [values] onto this builder. A key the framework rejects is skipped, never thrown,
+     * and logged once per key (`ConstantFps` tag) so a silent miss is visible in logcat.
+     */
     fun CaptureRequest.Builder.applyConstantFps(values: Values) {
         if (IQ_DYNAMIC_FPS_ENABLE in values.keys) {
             runCatching { set(CaptureRequest.Key(IQ_DYNAMIC_FPS_ENABLE, Int::class.javaObjectType), 0) }
+                .onFailure { logRejected(IQ_DYNAMIC_FPS_ENABLE, it) }
         }
         if (DYNAMIC_FPS_CONFIG in values.keys) {
             runCatching {
                 set(CaptureRequest.Key(DYNAMIC_FPS_CONFIG, FloatArray::class.java), dynamicFpsConfig(values.fps))
-            }
+            }.onFailure { logRejected(DYNAMIC_FPS_CONFIG, it) }
+        }
+    }
+
+    private fun logRejected(key: String, error: Throwable) {
+        if (loggedFailures.add(key)) {
+            com.vayunmathur.library.log.Log.status("ConstantFps", "request key $key rejected: $error")
         }
     }
 }
