@@ -403,13 +403,12 @@ class Camera2VideoRecordingEngine(
                             } else {
                                 null
                             }
-                            if (config.constantFps) {
-                                Log.status(
-                                    "ConstantFps",
-                                    "recording requested: controller=${constantFpsController != null} " +
-                                        "aePriorityModes=${lensSnapshot?.aePriorityModes}",
-                                )
-                            }
+                            Log.status(
+                                "ConstantFps",
+                                "recording requested=${config.constantFps} fps=${config.captureFps} " +
+                                    "controller=${constantFpsController != null} sdk=${android.os.Build.VERSION.SDK_INT} " +
+                                    "aePriorityModes=${lensSnapshot?.aePriorityModes}",
+                            )
                             repeatingSurfaces =
                                 com.vayunmathur.camera.platform.camera2.RecordingSessionTargets
                                     .repeatingTargets(

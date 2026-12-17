@@ -231,7 +231,10 @@ class Camera2Session(
             deviceCallbackGeneration = gen
             initStartMs = android.os.SystemClock.elapsedRealtime()
             firstFrameLogged = false
-            logInitTiming("openCamera id=$cameraId preview=$selected")
+            logInitTiming(
+                "openCamera id=$cameraId preview=$selected sdk=${android.os.Build.VERSION.SDK_INT} " +
+                    "aePriorityModes=${snapshot.aePriorityModes}",
+            )
             runCatching {
                 driver.openCamera(cameraId, DeviceCallbackImpl(gen))
             }.onFailure {
@@ -265,17 +268,21 @@ class Camera2Session(
      */
     fun setPreviewFps(fps: Int?, constantFps: Boolean = false) {
         executor.execute {
+            val requested = constantFps && fps != null
+            if (requested != loggedConstantFpsRequest) {
+                loggedConstantFpsRequest = requested
+                com.vayunmathur.library.log.Log.status(
+                    "ConstantFps",
+                    "viewfinder requested=$requested fps=$fps supported=${snapshot.supportsExposureTimePriority} " +
+                        "sdk=${android.os.Build.VERSION.SDK_INT} aePriorityModes=${snapshot.aePriorityModes}",
+                )
+            }
             val controllerFps = fps?.takeIf { constantFps && snapshot.supportsExposureTimePriority }
             val controllerChanged = constantFpsController?.fps != controllerFps
             if (controls.previewFps == fps && !controllerChanged) return@execute
             controls = controls.copy(previewFps = fps)
             if (controllerChanged) {
                 constantFpsController = controllerFps?.let { com.vayunmathur.camera.domain.ConstantFpsController(it) }
-                com.vayunmathur.library.log.Log.status(
-                    "ConstantFps",
-                    "viewfinder requested=$constantFps fps=$fps controller=${constantFpsController != null} " +
-                        "aePriorityModes=${snapshot.aePriorityModes}",
-                )
             }
             issueRepeatingRequest()
         }
@@ -286,6 +293,7 @@ class Camera2Session(
      * outside video mode, or without exposure-time-priority AE). Executor-only.
      */
     private var constantFpsController: com.vayunmathur.camera.domain.ConstantFpsController? = null
+    private var loggedConstantFpsRequest: Boolean? = null
 
     /** Feeds one preview result to the constant-fps controller; re-issues the request on a mode change. */
     private fun feedConstantFps(raw: RawStillMetadata) {
