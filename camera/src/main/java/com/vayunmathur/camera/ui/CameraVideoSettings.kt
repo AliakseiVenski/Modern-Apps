@@ -13,7 +13,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vayunmathur.camera.R
-import com.vayunmathur.camera.domain.ConstantFpsTuning
 import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.library.ui.FilterChip
@@ -38,8 +37,6 @@ fun CameraVideoSettings(
     modifier: Modifier = Modifier,
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
-    constantFpsTuning: ConstantFpsTuning = ConstantFpsTuning.DEFAULT,
-    onConstantFpsTuningChange: (ConstantFpsTuning) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
@@ -63,12 +60,6 @@ fun CameraVideoSettings(
                 checked = constantFps,
                 onCheckedChange = onConstantFpsChange,
             )
-            if (constantFps) {
-                ConstantFpsTuningSettings(
-                    tuning = constantFpsTuning,
-                    onTuningChange = onConstantFpsTuningChange,
-                )
-            }
         }
 
         SettingsSection(title = stringResource(R.string.settings_video_resolution)) {

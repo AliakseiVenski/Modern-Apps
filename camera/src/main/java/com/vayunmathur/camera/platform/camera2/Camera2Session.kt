@@ -261,102 +261,19 @@ class Camera2Session(
 
     /**
      * Pins the preview frame rate (null = HAL default), keeping other controls.
-     * [constantFps] also holds the shutter at 1/fps in the dark (see `ConstantFpsController`),
-     * steered by [tuning]; a tuning change restarts the controller in AE.
+     * [constantFps] also sends [ConstantFpsVendorKeys] so the HAL keeps that rate in the
+     * dark. Their session-parameter copy is read at configure, so a change after the
+     * session configured takes full effect from the next configure; the per-request copy
+     * applies at once.
      */
-    fun setPreviewFps(
-        fps: Int?,
-        constantFps: Boolean = false,
-        tuning: com.vayunmathur.camera.domain.ConstantFpsTuning =
-            com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT,
-    ) {
+    fun setPreviewFps(fps: Int?, constantFps: Boolean = false) {
         executor.execute {
-            val controllerFps = fps?.takeIf { constantFps }
-            val current = constantFpsController
-            val controllerChanged = current?.fps != controllerFps ||
-                (current != null && current.tuning != tuning)
-            if (controls.previewFps == fps && !controllerChanged) return@execute
-            controls = controls.copy(previewFps = fps)
-            if (controllerChanged) {
-                constantFpsController = controllerFps?.let {
-                    com.vayunmathur.camera.domain.ConstantFpsController(it, snapshot::isoRangeFor, tuning)
-                }
-                com.vayunmathur.library.log.Log.status(
-                    "ConstantFps",
-                    "viewfinder constantFps=${controllerFps != null} fps=$fps iso=${snapshot.sensitivityRange} " +
-                        "physicalIso=${snapshot.physicalSensitivityRanges} tuning=${tuning.encode()}",
-                )
-            }
-            issueRepeatingRequest()
-        }
-    }
-
-    /**
-     * Constant-frame-rate controller for the video viewfinder (null when off or outside
-     * video mode). Mutated on the executor; the analysis thread only null-checks it.
-     */
-    @Volatile
-    private var constantFpsController: com.vayunmathur.camera.domain.ConstantFpsController? = null
-
-    /** Feeds one preview result to the constant-fps controller; re-issues the request on a change. */
-    private fun feedConstantFps(raw: RawStillMetadata) {
-        val controller = constantFpsController ?: return
-        // Manual exposure turns AE off: its long shutter is the user's choice, not an AE stretch.
-        if (controls.exposureTimeNs != null || controls.sensitivityIso != null) return
-        val changed = controller.onResult(
-            raw.exposureTimeNs, raw.iso, raw.activePhysicalCameraId, raw.postRawSensitivityBoost,
-        )
-        if (changed) {
-            logConstantFps(
-                controller,
-                "result exposure=${raw.exposureTimeNs} iso=${raw.iso} physical=${raw.activePhysicalCameraId}",
+            if (controls.previewFps == fps && controls.constantFps == constantFps) return@execute
+            controls = controls.copy(previewFps = fps, constantFps = constantFps)
+            com.vayunmathur.library.log.Log.status(
+                "ConstantFps",
+                "viewfinder fps=$fps constantFps=$constantFps vendorKeys=${snapshot.constantFpsVendorKeys}",
             )
-            issueRepeatingRequest()
-        }
-    }
-
-    private var loggedHolding = false
-    private var lastHoldLogMs = 0L
-
-    /** Logs every enter/exit, and ISO steps at most once a second. */
-    private fun logConstantFps(controller: com.vayunmathur.camera.domain.ConstantFpsController, cause: String) {
-        val holding = controller.hold != null
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (holding == loggedHolding && now - lastHoldLogMs < 1_000L) return
-        loggedHolding = holding
-        lastHoldLogMs = now
-        com.vayunmathur.library.log.Log.status(
-            "ConstantFps",
-            "viewfinder ${controller.hold?.describe() ?: "AE"} ($cause)",
-        )
-    }
-
-    @Volatile
-    private var lastLumaAtMs = 0L
-
-    /**
-     * Analysis-thread tap: while the controller is on, samples the frame's mean luma at the
-     * tuned rate and hands it to the executor. A session without an analysis output never feeds
-     * it, so the controller then never leaves AE.
-     */
-    internal fun constantFpsLumaTap(frame: AnalysisFrame) {
-        val controller = constantFpsController ?: return
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastLumaAtMs < controller.tuning.sampleIntervalMs) return
-        lastLumaAtMs = now
-        val luma = com.vayunmathur.camera.domain.LumaPlaneMath.grid(frame.yPlane)?.first?.average() ?: return
-        try {
-            executor.execute { feedConstantFpsLuma(luma) }
-        } catch (e: java.util.concurrent.RejectedExecutionException) {
-            // Session is gone; nothing left to steer.
-        }
-    }
-
-    private fun feedConstantFpsLuma(luma: Double) {
-        val controller = constantFpsController ?: return
-        if (controls.exposureTimeNs != null || controls.sensitivityIso != null) return
-        if (controller.onLuma(luma)) {
-            logConstantFps(controller, "luma=${"%.1f".format(luma)}")
             issueRepeatingRequest()
         }
     }
@@ -635,7 +552,6 @@ class Camera2Session(
             firstFrameLogged = true
             logInitTiming("first preview frame")
         }
-        feedConstantFps(raw)
         val timestamp = raw.sensorTimestampNs ?: return
         latestPreviewTimestampNs = timestamp
         latestPreviewMeta = raw
@@ -731,21 +647,7 @@ class Camera2Session(
         val session = captureSession ?: return
         val surface = previewSurface ?: return
         if (stateMachine.state != SessionState.STREAMING) return
-        // Constant frame rate: while the controller holds, manual exposure replaces AE
-        // (the user's own manual exposure always wins).
-        val hold = constantFpsController?.hold
-            ?.takeIf { controls.exposureTimeNs == null && controls.sensitivityIso == null }
-        val resolved = Camera2Controls.resolve(controls, snapshot)
-        val params = if (hold == null) {
-            resolved
-        } else {
-            resolved.copy(
-                manualExposureTimeNs = hold.exposureNs,
-                manualSensitivityIso = hold.iso,
-                manualFrameDurationNs = hold.frameDurationNs,
-                manualPostRawBoost = hold.postRawBoost,
-            )
-        }
+        val params = Camera2Controls.resolve(controls, snapshot)
         val targets = listOfNotNull(
             surface, ringOutput?.surface, rawRingOutput?.surface, analysisOutput?.surface,
         )

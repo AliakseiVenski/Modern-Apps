@@ -228,14 +228,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val videoFrameRateMutable = MutableStateFlow(30)
     val videoFrameRate = videoFrameRateMutable.asStateFlow()
 
-    /** Video holds its frame rate in the dark: the shutter never exceeds 1/fps (darker image instead). */
+    /** Video holds its frame rate in the dark (stock-camera vendor keys, see ConstantFpsVendorKeys). */
     internal val constantFpsMutable = MutableStateFlow(false)
     val constantFps = constantFpsMutable.asStateFlow()
-
-    /** The constant-frame-rate loop's user tuning (Settings sliders shown while the toggle is on). */
-    internal val constantFpsTuningMutable = MutableStateFlow(com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT)
-    val constantFpsTuning = constantFpsTuningMutable.asStateFlow()
-
     /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
     internal val manualVideoBitrateMutable =
         MutableStateFlow<Map<com.vayunmathur.camera.domain.VideoQualityTier, Int>>(emptyMap())

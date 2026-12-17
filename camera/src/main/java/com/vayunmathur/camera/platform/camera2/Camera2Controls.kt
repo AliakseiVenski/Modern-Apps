@@ -36,6 +36,8 @@ data class Camera2ControlState(
     val edgeHighQuality: Boolean = true,
     /** Pinned preview frame rate (fps, fps); null keeps the HAL default (<=30). */
     val previewFps: Int? = null,
+    /** Keep [previewFps] constant in the dark via [ConstantFpsVendorKeys] where the lens has them. */
+    val constantFps: Boolean = false,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()
@@ -70,13 +72,8 @@ data class ResolvedRequestParams(
     val tonemapMode: Int? = android.hardware.camera2.CameraMetadata.TONEMAP_MODE_HIGH_QUALITY,
     /** `CONTROL_AE_TARGET_FPS_RANGE`; null leaves the HAL default. */
     val aeTargetFpsRange: android.util.Range<Int>? = null,
-    /**
-     * `SENSOR_FRAME_DURATION` for a manual exposure (constant frame rate): with AE off the
-     * fps range is ignored, so the frame time has to be requested; null leaves the HAL default.
-     */
-    val manualFrameDurationNs: Long? = null,
-    /** `CONTROL_POST_RAW_SENSITIVITY_BOOST` for a manual exposure (AE off); null leaves the HAL default. */
-    val manualPostRawBoost: Int? = null,
+    /** Vendor keys that keep the video frame rate constant (see [ConstantFpsVendorKeys]); null = none. */
+    val constantFpsVendor: ConstantFpsVendorKeys.Values? = null,
 )
 
 object Camera2Controls {
@@ -158,6 +155,7 @@ object Camera2Controls {
             aeTargetFpsRange = state.previewFps
                 ?.let { android.util.Range(it, it) }
                 ?.takeIf { it in snapshot.aeTargetFpsRanges },
+            constantFpsVendor = ConstantFpsVendorKeys.valuesFor(state.constantFps, state.previewFps, snapshot),
         )
     }
 

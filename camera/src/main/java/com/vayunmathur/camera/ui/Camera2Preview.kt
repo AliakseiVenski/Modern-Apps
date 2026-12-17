@@ -78,8 +78,6 @@ internal fun Camera2Preview(
         com.vayunmathur.camera.domain.FlashSetting.OFF,
     previewFps: Int? = null,
     constantFps: Boolean = false,
-    constantFpsTuning: com.vayunmathur.camera.domain.ConstantFpsTuning =
-        com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT,
     onSessionChanged: (Camera2Session?) -> Unit = {},
     onError: (String) -> Unit = {},
     /** Called once when the bind is first requested (startup ordering log). */
@@ -131,9 +129,7 @@ internal fun Camera2Preview(
     LaunchedEffect(session, exposureCompEv) {
         session?.setExposureCompEv(exposureCompEv)
     }
-    LaunchedEffect(session, previewFps, constantFps, constantFpsTuning) {
-        session?.setPreviewFps(previewFps, constantFps, constantFpsTuning)
-    }
+    LaunchedEffect(session, previewFps, constantFps) { session?.setPreviewFps(previewFps, constantFps) }
     LaunchedEffect(session, flashSetting) {
         session?.setFlashSetting(flashSetting)
     }

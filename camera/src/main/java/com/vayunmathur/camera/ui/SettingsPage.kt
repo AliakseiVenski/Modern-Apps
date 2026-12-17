@@ -46,7 +46,6 @@ import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
 import com.vayunmathur.camera.data.setConstantFps
-import com.vayunmathur.camera.data.setConstantFpsTuning
 import com.vayunmathur.camera.data.setDebugOverlayEnabled
 import com.vayunmathur.camera.data.setVideoFrameRate
 import com.vayunmathur.camera.data.setVideoResolution
@@ -66,7 +65,6 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val videoFrameRate by viewModel.videoFrameRate.collectAsState()
     val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
-    val constantFpsTuning by viewModel.constantFpsTuning.collectAsState()
     val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
     val photoFormat by viewModel.photoFormat.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
@@ -166,8 +164,6 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
                 constantFps = constantFps,
                 onConstantFpsChange = { viewModel.setConstantFps(it) },
-                constantFpsTuning = constantFpsTuning,
-                onConstantFpsTuningChange = { viewModel.setConstantFpsTuning(it) },
                 debugOverlayEnabled = debugOverlayEnabled,
                 onDebugOverlayChange = { viewModel.setDebugOverlayEnabled(it) },
                 audioInputDevice = effectiveAudioDevice,
@@ -244,9 +240,6 @@ internal fun CameraSettingsContent(
     onVideoFrameRateChange: (Int) -> Unit = {},
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
-    constantFpsTuning: com.vayunmathur.camera.domain.ConstantFpsTuning =
-        com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT,
-    onConstantFpsTuningChange: (com.vayunmathur.camera.domain.ConstantFpsTuning) -> Unit = {},
     debugOverlayEnabled: Boolean = false,
     onDebugOverlayChange: (Boolean) -> Unit = {},
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
@@ -284,8 +277,6 @@ internal fun CameraSettingsContent(
             onVideoFrameRateChange = onVideoFrameRateChange,
             constantFps = constantFps,
             onConstantFpsChange = onConstantFpsChange,
-            constantFpsTuning = constantFpsTuning,
-            onConstantFpsTuningChange = onConstantFpsTuningChange,
         )
 
         SettingsSection(title = stringResource(R.string.settings_mirror_front)) {

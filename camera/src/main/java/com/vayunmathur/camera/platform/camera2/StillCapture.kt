@@ -33,10 +33,6 @@ data class RawStillMetadata(
     val flashState: Int? = null,
     /** `COLOR_CORRECTION_GAINS` (R, G-even, G-odd, B) for RAW linearisation. */
     val colorCorrectionGains: List<Float>? = null,
-    /** `LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID`: the sensor a logical camera streamed from. */
-    val activePhysicalCameraId: String? = null,
-    /** `CONTROL_POST_RAW_SENSITIVITY_BOOST` (100 = none): AE's digital gain after the sensor. */
-    val postRawSensitivityBoost: Int? = null,
 )
 
 /**

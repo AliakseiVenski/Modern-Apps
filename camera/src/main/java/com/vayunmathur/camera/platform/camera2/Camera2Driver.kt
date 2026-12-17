@@ -19,6 +19,7 @@ import android.hardware.camera2.params.SessionConfiguration
 import android.os.Build
 import android.os.Handler
 import android.view.Surface
+import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys.applyConstantFps
 
 /**
  * Camera2 migration Phase 2: the driver seam between [Camera2Session] and the
@@ -64,6 +65,18 @@ interface CaptureSessionCallback {
 interface DeviceHandle {
     val cameraId: String
     fun createCaptureSession(surfaces: List<Surface>, callback: CaptureSessionCallback)
+
+    /**
+     * [createCaptureSession] with session parameters: a [template] request with
+     * [sessionParameters] applied, read by the HAL at configure time (vendor keys such
+     * as [ConstantFpsVendorKeys]). The default ignores them and configures plainly.
+     */
+    fun createCaptureSession(
+        surfaces: List<Surface>,
+        callback: CaptureSessionCallback,
+        template: Int,
+        sessionParameters: CaptureRequest.Builder.() -> Unit,
+    ) = createCaptureSession(surfaces, callback)
 
     /**
      * Creates a constrained high-speed session (Phase 5) over [surfaces],
@@ -237,8 +250,6 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
         set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
         params.manualExposureTimeNs?.let { set(CaptureRequest.SENSOR_EXPOSURE_TIME, it) }
         params.manualSensitivityIso?.let { set(CaptureRequest.SENSOR_SENSITIVITY, it) }
-        params.manualFrameDurationNs?.let { set(CaptureRequest.SENSOR_FRAME_DURATION, it) }
-        params.manualPostRawBoost?.let { set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, it) }
     } else {
         set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
     }
@@ -260,6 +271,7 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     set(CaptureRequest.EDGE_MODE, params.edgeMode)
     params.tonemapMode?.let { set(CaptureRequest.TONEMAP_MODE, it) }
     params.aeTargetFpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
+    params.constantFpsVendor?.let { applyConstantFps(it) }
         if (params.afRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AF_REGIONS, params.afRegions.map { it.toMeteringRectangle() }.toTypedArray())
             if (includeTriggers) set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
@@ -345,8 +357,6 @@ internal fun TotalCaptureResult.toRawStillMetadata(): RawStillMetadata = RawStil
             listOf(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
         }
     }.getOrNull(),
-    activePhysicalCameraId = get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
-    postRawSensitivityBoost = get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST),
 )
 
 /** Receives every preview capture result, so UI telemetry works outside recording. */
@@ -451,6 +461,26 @@ private class AndroidDeviceHandle(
     override fun createCaptureSession(
         surfaces: List<Surface>,
         callback: CaptureSessionCallback,
+    ) = createRegularSession(surfaces, callback, sessionParameters = null)
+
+    override fun createCaptureSession(
+        surfaces: List<Surface>,
+        callback: CaptureSessionCallback,
+        template: Int,
+        sessionParameters: CaptureRequest.Builder.() -> Unit,
+    ) = createRegularSession(
+        surfaces,
+        callback,
+        // A HAL that rejects the parameters still gets a plain configure.
+        sessionParameters = runCatching {
+            device.createCaptureRequest(template).apply(sessionParameters).build()
+        }.getOrNull(),
+    )
+
+    private fun createRegularSession(
+        surfaces: List<Surface>,
+        callback: CaptureSessionCallback,
+        sessionParameters: CaptureRequest?,
     ) {
         val stateCallback = object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(session: CameraCaptureSession) =
@@ -469,6 +499,7 @@ private class AndroidDeviceHandle(
                 { command -> handler.post(command) },
                 stateCallback,
             )
+            sessionParameters?.let { config.sessionParameters = it }
             device.createCaptureSession(config)
         } else {
             @Suppress("DEPRECATION")

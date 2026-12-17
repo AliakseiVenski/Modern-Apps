@@ -182,16 +182,11 @@ data class LensCharacteristicsSnapshot(
     val rawReferenceIlluminant1: Int? = null,
     val rawReferenceIlluminant2: Int? = null,
     /**
-     * `SENSOR_INFO_SENSITIVITY_RANGE` of each physical sub-camera of a logical camera, by id.
-     * A logical multi-camera streams from one sensor at a time and the sensors' ISO ceilings
-     * differ (ultrawide/tele are lower than the main one); manual ISO has to fit the active one.
+     * Which of [ConstantFpsVendorKeys.NAMES] this lens lists as request or session keys
+     * (empty on non-Qualcomm/Motorola HALs): the constant-frame-rate vendor keys it accepts.
      */
-    val physicalSensitivityRanges: Map<String, Range<Int>> = emptyMap(),
+    val constantFpsVendorKeys: Set<String> = emptySet(),
 ) {
-    /** ISO range of [physicalId] (the logical camera's when null or unknown); null when unread. */
-    fun isoRangeFor(physicalId: String?): IntRange? =
-        (physicalId?.let { physicalSensitivityRanges[it] } ?: sensitivityRange)?.let { it.lower..it.upper }
-
     val lensFacing: LensFacing? = when (lensFacingRaw) {
         CameraMetadata.LENS_FACING_BACK -> LensFacing.BACK
         CameraMetadata.LENS_FACING_FRONT -> LensFacing.FRONT
@@ -340,7 +335,7 @@ class CharacteristicsFacade private constructor(
             rawForwardMatrix2: List<Float> = emptyList(),
             rawReferenceIlluminant1: Int? = null,
             rawReferenceIlluminant2: Int? = null,
-            physicalSensitivityRanges: Map<String, Range<Int>> = emptyMap(),
+            constantFpsVendorKeys: Set<String> = emptySet(),
         ): CharacteristicsFacade = fromSnapshot(
             LensCharacteristicsSnapshot(
                 cameraId = cameraId,
@@ -383,7 +378,7 @@ class CharacteristicsFacade private constructor(
                 rawForwardMatrix2 = rawForwardMatrix2,
                 rawReferenceIlluminant1 = rawReferenceIlluminant1,
                 rawReferenceIlluminant2 = rawReferenceIlluminant2,
-                physicalSensitivityRanges = physicalSensitivityRanges,
+                constantFpsVendorKeys = constantFpsVendorKeys,
             ),
         )
 
@@ -393,7 +388,6 @@ class CharacteristicsFacade private constructor(
             chars: CameraCharacteristics,
             availableExtensionModes: List<Int> = emptyList(),
             extensionSupport: Map<Int, ExtensionModeSupport> = emptyMap(),
-            physicalSensitivityRanges: Map<String, Range<Int>> = emptyMap(),
         ): CharacteristicsFacade {
             fun <T> get(key: CameraCharacteristics.Key<T>): T? =
                 runCatching { chars.get(key) }.getOrNull()
@@ -501,7 +495,10 @@ class CharacteristicsFacade private constructor(
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1)?.let { it.toInt() },
                     rawReferenceIlluminant2 =
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.let { it.toInt() },
-                    physicalSensitivityRanges = physicalSensitivityRanges,
+                    constantFpsVendorKeys = runCatching {
+                        (chars.availableCaptureRequestKeys + chars.availableSessionKeys)
+                            .map { it.name }.filterTo(mutableSetOf()) { it in ConstantFpsVendorKeys.NAMES }
+                    }.getOrDefault(emptySet()),
                 ),
             )
         }
@@ -557,21 +554,15 @@ class CharacteristicsFacade private constructor(
                     extensionProbeFailed = true
                 }
             }
-            val physicalIso = runCatching { chars.physicalCameraIds }.getOrDefault(emptySet())
-                .mapNotNull { id ->
-                    runCatching {
-                        characteristics(manager, id).get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-                    }.getOrNull()?.let { id to it }
-                }.toMap()
-            val facade = fromCharacteristics(cameraId, chars, extensions, support, physicalIso)
+            val facade = fromCharacteristics(cameraId, chars, extensions, support)
             // A failed extension probe may be transient (service still binding): retry next time.
             if (!extensionProbeFailed) facadeCache[cameraId] = facade
             com.vayunmathur.library.log.Log.status(
                 "CameraInitTiming",
                 "facade id=$cameraId built in ${android.os.SystemClock.elapsedRealtime() - start}ms " +
                     "extensions=${extensions.size} cached=${!extensionProbeFailed} " +
-                    "iso=${facade.snapshot.sensitivityRange} physicalIso=$physicalIso " +
-                    "fpsRanges=${facade.snapshot.aeTargetFpsRanges}",
+                    "iso=${facade.snapshot.sensitivityRange} fpsRanges=${facade.snapshot.aeTargetFpsRanges} " +
+                    "constantFpsVendorKeys=${facade.snapshot.constantFpsVendorKeys}",
             )
             return facade
         }

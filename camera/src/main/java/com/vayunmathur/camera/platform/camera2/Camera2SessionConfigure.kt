@@ -103,11 +103,7 @@ internal fun Camera2Session.configureSession(opened: DeviceHandle, gen: Long, re
         runCatching {
             driver.createAnalysisOutput(
                 selectedAnalysisSize,
-                // Constant frame rate reads each frame's luma before the mode's own sink does.
-                AnalysisConsumer { frame ->
-                    constantFpsLumaTap(frame)
-                    consumer.onFrame(frame)
-                },
+                consumer,
                 AnalysisFrameMetadata(
                     sensorOrientationDegrees = snapshot.sensorOrientationDegrees,
                     lensFacing = snapshot.lensFacing,
@@ -157,7 +153,15 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
                 callback,
             )
         } else {
-            opened.createCaptureSession(configuredSurfaces(), callback)
+            val vendor = ConstantFpsVendorKeys.valuesFor(controls.constantFps, controls.previewFps, snapshot)
+            if (vendor != null) {
+                // Session keys are read only at configure; the repeating request repeats them.
+                opened.createCaptureSession(
+                    configuredSurfaces(), callback, android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW,
+                ) { with(ConstantFpsVendorKeys) { applyConstantFps(vendor) } }
+            } else {
+                opened.createCaptureSession(configuredSurfaces(), callback)
+            }
         }
     }.onFailure {
         if (analysisOutput != null && !analysisComboDropped) {

@@ -1,0 +1,46 @@
+package com.vayunmathur.camera.platform.camera2
+
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class ConstantFpsVendorKeysTest {
+
+    private val motorola = CharacteristicsFacade.fromFakeMap(
+        cameraId = "0",
+        constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+    ).snapshot
+
+    private val plain = CharacteristicsFacade.fromFakeMap(cameraId = "0").snapshot
+
+    @Test fun keysAreWrittenOnlyWhenOnAndTheLensListsThem() {
+        val values = assertNotNull(ConstantFpsVendorKeys.valuesFor(true, 60, motorola))
+        assertEquals(60, values.fps)
+        assertEquals(ConstantFpsVendorKeys.NAMES, values.keys)
+        assertNull(ConstantFpsVendorKeys.valuesFor(false, 60, motorola))
+        assertNull(ConstantFpsVendorKeys.valuesFor(true, null, motorola))
+        assertNull(ConstantFpsVendorKeys.valuesFor(true, 60, plain))
+    }
+
+    @Test fun onlyTheListedKeysAreKept() {
+        val oneKey = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            constantFpsVendorKeys = setOf(ConstantFpsVendorKeys.IQ_DYNAMIC_FPS_ENABLE),
+        ).snapshot
+        assertEquals(
+            setOf(ConstantFpsVendorKeys.IQ_DYNAMIC_FPS_ENABLE),
+            ConstantFpsVendorKeys.valuesFor(true, 60, oneKey)?.keys,
+        )
+    }
+
+    @Test fun dynamicFpsConfigMatchesTheStockAppAt60AndScalesBelow() {
+        // The stock Motorola camera sends [2, 30, 60] at 60 fps.
+        assertContentEquals(floatArrayOf(2f, 30f, 60f), ConstantFpsVendorKeys.dynamicFpsConfig(60))
+        assertContentEquals(floatArrayOf(2f, 30f, 30f), ConstantFpsVendorKeys.dynamicFpsConfig(30))
+    }
+}

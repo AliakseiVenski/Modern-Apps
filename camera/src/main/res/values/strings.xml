@@ -68,24 +68,7 @@
     <string name="settings_video_frame_rate">Frame rate</string>
     <string name="video_frame_rate_fallback">60 fps is not available here, recording at 30 fps.</string>
     <string name="settings_constant_fps">Constant frame rate</string>
-    <string name="settings_constant_fps_description">Keep the frame rate steady in the dark: the shutter never gets slower than one frame, so dark scenes record darker instead of dropping frames</string>
-    <!-- Constant frame rate tuning slider: how many consecutive slow (longer than one frame) auto-exposure frames trigger the app's own exposure control -->
-    <plurals name="constant_fps_enter_frames">
-        <item quantity="one">Take over after <xliff:g id="frames" example="1">%1$d</xliff:g> slow frame</item>
-        <item quantity="other">Take over after <xliff:g id="frames" example="3">%1$d</xliff:g> slow frames</item>
-    </plurals>
-    <!-- Constant frame rate tuning slider: fastest brightness change while the app controls exposure, in EV (exposure value stops) per second -->
-    <string name="constant_fps_speed">Adjust brightness by up to <xliff:g id="ev_per_second" example="3.0">%1$s</xliff:g> EV per second</string>
-    <!-- Constant frame rate tuning slider: how many times per second brightness is measured and ISO/shutter recalculated -->
-    <string name="constant_fps_samples_per_second">Recalculate brightness <xliff:g id="times" example="15">%1$d</xliff:g> times per second</string>
-    <!-- Constant frame rate tuning slider: brightness errors smaller than this percentage are ignored -->
-    <string name="constant_fps_dead_band">Ignore brightness changes under <xliff:g id="percent" example="4">%1$d</xliff:g>%%</string>
-    <!-- Constant frame rate tuning slider: give exposure back to the camera's auto exposure once there is this many times more light than when the app took over (×, a multiplier) -->
-    <string name="constant_fps_release_brightness">Hand back to auto at <xliff:g id="factor" example="1.5">%1$s</xliff:g>× the light of the take-over point</string>
-    <!-- Constant frame rate tuning slider: how many seconds the light must stay that bright before handing back -->
-    <string name="constant_fps_release_delay">…after <xliff:g id="seconds" example="1.0">%1$s</xliff:g> s of bright light</string>
-    <!-- Constant frame rate tuning: button restoring every slider above to its default -->
-    <string name="constant_fps_reset_tuning">Reset tuning</string>
+    <string name="settings_constant_fps_description">Keep the frame rate steady in the dark: the camera raises ISO instead of slowing the shutter, so dark scenes record noisier instead of dropping frames</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
     <!-- Debug overlay readout. Placeholders: measured fps, target fps, shutter, ISO, focal length in mm, resolution, codec, bitrate in Mbps -->
