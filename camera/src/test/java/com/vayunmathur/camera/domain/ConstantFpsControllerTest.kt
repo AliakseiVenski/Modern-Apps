@@ -24,12 +24,27 @@ class ConstantFpsControllerTest {
     private fun ConstantFpsController.lumas(times: Int, luma: Double): Boolean =
         (1..times).map { onLuma(luma) }.any { it }
 
-    /** AE stretching the shutter at [iso] with the scene at [luma]; ends inside hold. */
+    /** AE stretching the shutter to 1/33 s at [iso] with the scene at [luma]; ends inside hold. */
     private fun held(iso: Int = 6400, luma: Double = 60.0, phys: String = "2"): ConstantFpsController =
         controller().also {
             it.lumas(5, luma)
-            assertTrue(it.results(ConstantFpsController.ENTER_FRAMES, long, iso, phys))
+            assertTrue(it.results(ConstantFpsTuning.DEFAULT.enterFrames, long, iso, phys))
         }
+
+    /**
+     * Feeds [samples] lumas of a scene [brightness] times as bright as at entry: luma is linear
+     * in the requested exposure product and clips at 255, like a real frame.
+     */
+    private fun ConstantFpsController.scene(samples: Int, brightness: Double, entryProduct: Double): Boolean =
+        (1..samples).map {
+            val h = hold
+            val luma = if (h == null) {
+                60.0 * brightness
+            } else {
+                60.0 * brightness * h.iso * h.exposureNs / entryProduct
+            }
+            onLuma(luma.coerceAtMost(255.0))
+        }.any { it }
 
     @Test
     fun exposures_within_one_frame_never_hold() {
@@ -43,7 +58,7 @@ class ConstantFpsControllerTest {
     fun sustained_long_exposure_with_a_known_luma_holds_the_shutter_at_one_frame() {
         val controller = controller()
         controller.lumas(5, 60.0)
-        assertFalse(controller.results(ConstantFpsController.ENTER_FRAMES - 1, long, 6400))
+        assertFalse(controller.results(ConstantFpsTuning.DEFAULT.enterFrames - 1, long, 6400))
         assertTrue(controller.onResult(long, 6400, "2"))
         val hold = assertNotNull(controller.hold)
         assertEquals(frame, hold.exposureNs)
@@ -55,18 +70,19 @@ class ConstantFpsControllerTest {
         val controller = controller()
         controller.lumas(5, 60.0)
         // 1/30 s at ISO 3000 is the same exposure product as 1/60 s at ISO 6000.
-        controller.results(ConstantFpsController.ENTER_FRAMES, 1_000_000_000L / 30, 3000)
-        val iso = assertNotNull(controller.hold).iso
-        assertEquals(6000, iso)
+        controller.results(ConstantFpsTuning.DEFAULT.enterFrames, 1_000_000_000L / 30, 3000)
+        assertEquals(6000, assertNotNull(controller.hold).iso)
     }
 
     @Test
     fun start_iso_is_clamped_to_the_active_sensors_ceiling() {
         val controller = controller()
         controller.lumas(5, 60.0)
-        // Needs ISO 11520 but this is the 6400-ceiling tele sensor: darker, never above range.
-        controller.results(ConstantFpsController.ENTER_FRAMES, long, 6400, phys = "5")
-        assertEquals(teleRange.last, assertNotNull(controller.hold).iso)
+        // Needs ISO 11636 but this is the 6400-ceiling tele sensor: darker, never above range.
+        controller.results(ConstantFpsTuning.DEFAULT.enterFrames, long, 6400, phys = "5")
+        val hold = assertNotNull(controller.hold)
+        assertEquals(teleRange.last, hold.iso)
+        assertEquals(frame, hold.exposureNs)
     }
 
     @Test
@@ -94,28 +110,30 @@ class ConstantFpsControllerTest {
         assertTrue(controller.onLuma(30.0))
         val next = controller.hold!!.iso
         assertTrue(next > start)
-        assertTrue(next <= start * ConstantFpsController.MAX_STEP + 1)
+        assertTrue(next <= start * ConstantFpsTuning.DEFAULT.maxStep + 1)
     }
 
     @Test
-    fun a_brighter_scene_lowers_iso() {
+    fun a_brighter_scene_lowers_iso_first() {
         val controller = held(iso = 3000, luma = 60.0)
         val start = controller.hold!!.iso
         assertTrue(controller.onLuma(120.0))
         assertTrue(controller.hold!!.iso < start)
+        assertEquals(frame, controller.hold!!.exposureNs)
     }
 
     @Test
-    fun luma_near_the_target_leaves_iso_alone() {
+    fun luma_near_the_target_leaves_the_exposure_alone() {
         val controller = held(luma = 60.0)
         assertFalse(controller.lumas(20, 60.5))
     }
 
     @Test
-    fun iso_never_leaves_the_sensor_range() {
+    fun iso_never_goes_above_the_sensor_range() {
         val controller = held(iso = 12800, luma = 60.0)
         controller.lumas(200, 5.0)
         assertEquals(mainRange.last, controller.hold!!.iso)
+        assertEquals(frame, controller.hold!!.exposureNs)
     }
 
     @Test
@@ -127,38 +145,57 @@ class ConstantFpsControllerTest {
         assertNotNull(controller.hold)
     }
 
-    /** Narrow range so the ISO floor (100) is reached within a few samples; hold starts at ISO 182. */
-    private fun floorController(): ConstantFpsController =
-        ConstantFpsController(fps) { 100..400 }.also {
-            it.lumas(5, 60.0)
-            assertTrue(it.results(ConstantFpsController.ENTER_FRAMES, long, 100))
-        }
+    // Entry at ISO 323 with a 1/33 s shutter: the take-over point is ISO 323 at 1/60 s, so the
+    // default 1.5x release needs the scene ~2.7x brighter than at entry (323 * long / release).
 
     @Test
-    fun a_much_brighter_scene_at_the_iso_floor_returns_to_ae() {
-        val controller = floorController()
-        // ISO falls to the floor within ~5 samples, then 15 too-bright samples end the hold.
-        assertTrue(controller.lumas(100, 120.0))
+    fun light_past_the_release_factor_hands_back_to_ae() {
+        // Pointing from a room at a window: AE takes over and trades shutter and ISO itself,
+        // long before ISO would have to reach the sensor floor.
+        val controller = held(iso = 323, luma = 60.0)
+        assertTrue(controller.scene(200, 3.0, 323.0 * long))
         assertNull(controller.hold)
     }
 
     @Test
-    fun a_slightly_brighter_scene_at_the_iso_floor_stays_in_hold() {
-        val controller = floorController()
-        controller.lumas(10, 120.0)
-        assertNotNull(controller.hold)
-        // 5% over target: inside the exit margin, however long it lasts.
-        assertFalse(controller.lumas(100, 63.0))
-        assertNotNull(controller.hold)
+    fun light_short_of_the_release_factor_stays_held() {
+        val controller = held(iso = 323, luma = 60.0)
+        controller.scene(200, 2.0, 323.0 * long)
+        val hold = assertNotNull(controller.hold)
+        assertEquals(frame, hold.exposureNs)
     }
 
     @Test
-    fun a_brief_bright_spell_at_the_floor_does_not_return_to_ae() {
-        val controller = floorController()
-        controller.lumas(6, 120.0) // ISO reaches the floor after 5 samples; one too-bright sample counted
-        controller.lumas(ConstantFpsController.EXIT_SAMPLES - 2, 120.0)
-        controller.onLuma(60.0) // back at the target: the count restarts
-        controller.lumas(ConstantFpsController.EXIT_SAMPLES - 2, 120.0)
+    fun the_iso_floor_shortens_the_shutter_before_a_late_release() {
+        // A high release factor keeps the hold into light where ISO is already at the floor:
+        // the shutter gets faster there instead of overexposing at one frame.
+        val controller =
+            ConstantFpsController(fps, { mainRange }, ConstantFpsTuning(releaseBrightnessFactor = 4f))
+        controller.lumas(5, 60.0)
+        assertTrue(controller.results(ConstantFpsTuning.DEFAULT.enterFrames, long, 100))
+        controller.scene(200, 5.0, 100.0 * long)
+        val hold = assertNotNull(controller.hold)
+        assertEquals(mainRange.first, hold.iso)
+        // Needs ~1/118 s at ISO 71; the loop settles inside its 4% dead band.
+        assertTrue(hold.exposureNs < frame * 0.65, "exposure ${hold.exposureNs}")
+        assertTrue(hold.exposureNs > frame * 0.4, "exposure ${hold.exposureNs}")
+    }
+
+    @Test
+    fun a_much_brighter_scene_returns_to_ae() {
+        val controller = held(iso = 323, luma = 60.0)
+        assertTrue(controller.scene(200, 50.0, 323.0 * long))
+        assertNull(controller.hold)
+    }
+
+    @Test
+    fun a_brief_bright_spell_does_not_return_to_ae() {
+        val controller = held(iso = 323, luma = 60.0)
+        val entryProduct = 323.0 * long
+        // The exposure walks past the release point on sample 8, so 10 bright samples and the
+        // few needed to climb back count well under the 15-sample release delay.
+        controller.scene(10, 50.0, entryProduct)
+        controller.scene(100, 1.0, entryProduct)
         assertNotNull(controller.hold)
     }
 
@@ -174,7 +211,7 @@ class ConstantFpsControllerTest {
         val controller = held()
         controller.onResult(frame, 6400, "3")
         controller.lumas(5, 40.0)
-        assertTrue(controller.results(ConstantFpsController.ENTER_FRAMES, long, 6400, phys = "3"))
+        assertTrue(controller.results(ConstantFpsTuning.DEFAULT.enterFrames, long, 6400, phys = "3"))
         assertNotNull(controller.hold)
     }
 }

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
+import com.vayunmathur.camera.domain.ConstantFpsTuning
 import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.platform.CameraMode
@@ -55,6 +56,7 @@ private fun CameraViewModel.loadCaptureSettings() {
         videoFrameRateMutable.value = it
     }
     ds.getString("camera_constant_fps")?.let { constantFpsMutable.value = it.toBoolean() }
+    constantFpsTuningMutable.value = ConstantFpsTuning.decode(ds.getString("camera_constant_fps_tuning_v2"))
     manualVideoBitrateMutable.value = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD).mapNotNull { tier ->
         ds.getString(manualBitrateKey(tier))?.toIntOrNull()?.let { mbps ->
             ManualVideoBitrate.rangeMbps(tier)?.let { tier to mbps.coerceIn(it) }
@@ -230,6 +232,12 @@ fun CameraViewModel.setVideoFrameRate(fps: Int) {
 fun CameraViewModel.setConstantFps(enabled: Boolean) {
     constantFpsMutable.value = enabled
     viewModelScope.launch { ds.setString("camera_constant_fps", enabled.toString()) }
+}
+
+fun CameraViewModel.setConstantFpsTuning(tuning: ConstantFpsTuning) {
+    val clamped = tuning.clamped()
+    constantFpsTuningMutable.value = clamped
+    viewModelScope.launch { ds.setString("camera_constant_fps_tuning_v2", clamped.encode()) }
 }
 
 fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {

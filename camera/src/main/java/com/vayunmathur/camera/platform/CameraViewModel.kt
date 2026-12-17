@@ -232,6 +232,10 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val constantFpsMutable = MutableStateFlow(false)
     val constantFps = constantFpsMutable.asStateFlow()
 
+    /** The constant-frame-rate loop's user tuning (Settings sliders shown while the toggle is on). */
+    internal val constantFpsTuningMutable = MutableStateFlow(com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT)
+    val constantFpsTuning = constantFpsTuningMutable.asStateFlow()
+
     /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
     internal val manualVideoBitrateMutable =
         MutableStateFlow<Map<com.vayunmathur.camera.domain.VideoQualityTier, Int>>(emptyMap())

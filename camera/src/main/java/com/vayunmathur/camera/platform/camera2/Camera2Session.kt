@@ -261,22 +261,30 @@ class Camera2Session(
 
     /**
      * Pins the preview frame rate (null = HAL default), keeping other controls.
-     * [constantFps] also holds the shutter at 1/fps in the dark (see `ConstantFpsController`).
+     * [constantFps] also holds the shutter at 1/fps in the dark (see `ConstantFpsController`),
+     * steered by [tuning]; a tuning change restarts the controller in AE.
      */
-    fun setPreviewFps(fps: Int?, constantFps: Boolean = false) {
+    fun setPreviewFps(
+        fps: Int?,
+        constantFps: Boolean = false,
+        tuning: com.vayunmathur.camera.domain.ConstantFpsTuning =
+            com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT,
+    ) {
         executor.execute {
             val controllerFps = fps?.takeIf { constantFps }
-            val controllerChanged = constantFpsController?.fps != controllerFps
+            val current = constantFpsController
+            val controllerChanged = current?.fps != controllerFps ||
+                (current != null && current.tuning != tuning)
             if (controls.previewFps == fps && !controllerChanged) return@execute
             controls = controls.copy(previewFps = fps)
             if (controllerChanged) {
                 constantFpsController = controllerFps?.let {
-                    com.vayunmathur.camera.domain.ConstantFpsController(it, snapshot::isoRangeFor)
+                    com.vayunmathur.camera.domain.ConstantFpsController(it, snapshot::isoRangeFor, tuning)
                 }
                 com.vayunmathur.library.log.Log.status(
                     "ConstantFps",
                     "viewfinder constantFps=${controllerFps != null} fps=$fps iso=${snapshot.sensitivityRange} " +
-                        "physicalIso=${snapshot.physicalSensitivityRanges}",
+                        "physicalIso=${snapshot.physicalSensitivityRanges} tuning=${tuning.encode()}",
                 )
             }
             issueRepeatingRequest()
@@ -316,7 +324,7 @@ class Camera2Session(
         lastHoldLogMs = now
         com.vayunmathur.library.log.Log.status(
             "ConstantFps",
-            "viewfinder ${controller.hold?.let { "hold iso=${it.iso}" } ?: "AE"} ($cause)",
+            "viewfinder ${controller.hold?.describe() ?: "AE"} ($cause)",
         )
     }
 

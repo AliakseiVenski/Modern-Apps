@@ -241,6 +241,21 @@ class MetadataPreviews {
             )
         }
     }
+
+    @PreviewTest
+    @Preview(name = "translate-constant-fps-tuning", device = PHONE, group = "translate")
+    @Composable
+    fun PreviewConstantFpsTuning() {
+        DynamicTheme(darkTheme = true) {
+            Column(modifier = Modifier.background(Color.Black)) {
+                // Tuned away from the defaults so the reset button renders enabled.
+                ConstantFpsTuningSettings(
+                    tuning = com.vayunmathur.camera.domain.ConstantFpsTuning(enterFrames = 5, evPerSecond = 2f),
+                    onTuningChange = {},
+                )
+            }
+        }
+    }
 }
 
 /** The one fixture microphone: a literal built-in mic, selected in the picker. */

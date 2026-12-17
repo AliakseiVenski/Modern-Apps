@@ -78,6 +78,9 @@ data class CustomRecordingConfig(
      * 1/fps and steers ISO from the analysis frames' luma.
      */
     val constantFps: Boolean = false,
+    /** The user's constant-frame-rate tuning, fixed for the take. */
+    val constantFpsTuning: com.vayunmathur.camera.domain.ConstantFpsTuning =
+        com.vayunmathur.camera.domain.ConstantFpsTuning.DEFAULT,
 )
 
 /** Read-back summary of a finished file (see [Camera2VideoRecordingEngine.validateOutput]). */
@@ -183,7 +186,7 @@ class Camera2VideoRecordingEngine(
         if (holding != loggedHolding || now - lastHoldLogMs >= 1_000L) {
             loggedHolding = holding
             lastHoldLogMs = now
-            Log.status("ConstantFps", "recording ${controller.hold?.let { "hold iso=${it.iso}" } ?: "AE"} ($cause)")
+            Log.status("ConstantFps", "recording ${controller.hold?.describe() ?: "AE"} ($cause)")
         }
         try {
             issueRecordingRequest()
@@ -428,7 +431,7 @@ class Camera2VideoRecordingEngine(
                             val snapshot = lensSnapshot
                             constantFpsController = if (config.constantFps && snapshot != null) {
                                 com.vayunmathur.camera.domain.ConstantFpsController(
-                                    config.captureFps, snapshot::isoRangeFor,
+                                    config.captureFps, snapshot::isoRangeFor, config.constantFpsTuning,
                                 )
                             } else {
                                 null
@@ -437,7 +440,8 @@ class Camera2VideoRecordingEngine(
                                 "ConstantFps",
                                 "recording constantFps=${config.constantFps} fps=${config.captureFps} " +
                                     "controller=${constantFpsController != null} iso=${snapshot?.sensitivityRange} " +
-                                    "physicalIso=${snapshot?.physicalSensitivityRanges}",
+                                    "physicalIso=${snapshot?.physicalSensitivityRanges} " +
+                                    "tuning=${config.constantFpsTuning.encode()}",
                             )
                             repeatingSurfaces =
                                 com.vayunmathur.camera.platform.camera2.RecordingSessionTargets
