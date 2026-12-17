@@ -81,6 +81,8 @@ data class CustomRecordingConfig(
     /** Stabilization the constant-fps request asks for, fixed for the take. */
     val constantFpsStabilization: com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization =
         com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF,
+    /** Per-key test overrides of the constant-fps request keys, fixed for the take. */
+    val constantFpsKeyModes: Map<String, com.vayunmathur.camera.platform.camera2.VendorKeyMode> = emptyMap(),
     /**
      * Lens focus distance (diopters) to hold for the whole take: autofocus off, the lens parked
      * there. Null keeps continuous AF. Set when the user locked focus in the viewfinder.
@@ -396,7 +398,10 @@ class Camera2VideoRecordingEngine(
                         .tryFromCameraManager(manager, device.id)?.snapshot
                     val vendor = lensSnapshot?.let {
                         com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
-                            .valuesFor(config.constantFps, config.captureFps, it, config.constantFpsStabilization)
+                            .valuesFor(
+                                config.constantFps, config.captureFps, it, config.constantFpsStabilization,
+                                config.constantFpsKeyModes,
+                            )
                     }
                     constantFpsVendor = vendor
                     Log.status(

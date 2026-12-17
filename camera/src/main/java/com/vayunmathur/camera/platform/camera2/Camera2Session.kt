@@ -276,19 +276,22 @@ class Camera2Session(
         fps: Int?,
         constantFps: Boolean = false,
         stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
+        keyModes: Map<String, VendorKeyMode> = emptyMap(),
     ) {
         executor.execute {
             if (controls.previewFps == fps && controls.constantFps == constantFps &&
-                controls.constantFpsStabilization == stabilization
+                controls.constantFpsStabilization == stabilization && controls.constantFpsKeyModes == keyModes
             ) {
                 return@execute
             }
             controls = controls.copy(
                 previewFps = fps, constantFps = constantFps, constantFpsStabilization = stabilization,
+                constantFpsKeyModes = keyModes,
             )
             com.vayunmathur.library.log.Log.status(
                 "ConstantFps",
                 "viewfinder fps=$fps constantFps=$constantFps stabilization=$stabilization " +
+                    "keyModes=${ConstantFpsVendorKeys.encodeModes(keyModes)} " +
                     "vendorKeys=${snapshot.constantFpsVendorKeys}",
             )
             issueRepeatingRequest()

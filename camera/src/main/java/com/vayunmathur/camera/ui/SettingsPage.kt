@@ -48,6 +48,7 @@ import com.vayunmathur.camera.data.setVideoCodec
 import com.vayunmathur.camera.data.setConstantFps
 import com.vayunmathur.camera.data.setConstantFpsStabilization
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
+import com.vayunmathur.camera.platform.camera2.VendorKeyMode
 import com.vayunmathur.camera.data.setDebugOverlayEnabled
 import com.vayunmathur.camera.data.setVideoFrameRate
 import com.vayunmathur.camera.data.setVideoResolution
@@ -68,6 +69,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
     val constantFpsStabilization by viewModel.constantFpsStabilization.collectAsState()
+    val vendorKeyModes by viewModel.constantFpsKeyModes.collectAsState()
     val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
     val photoFormat by viewModel.photoFormat.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
@@ -169,6 +171,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 onConstantFpsChange = { viewModel.setConstantFps(it) },
                 constantFpsStabilization = constantFpsStabilization,
                 onConstantFpsStabilizationChange = { viewModel.setConstantFpsStabilization(it) },
+                vendorKeyModes = vendorKeyModes,
+                onVendorKeyModeChange = { key, mode -> viewModel.setConstantFpsKeyMode(key, mode) },
                 debugOverlayEnabled = debugOverlayEnabled,
                 onDebugOverlayChange = { viewModel.setDebugOverlayEnabled(it) },
                 audioInputDevice = effectiveAudioDevice,
@@ -247,6 +251,8 @@ internal fun CameraSettingsContent(
     onConstantFpsChange: (Boolean) -> Unit = {},
     constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
+    vendorKeyModes: Map<String, VendorKeyMode> = emptyMap(),
+    onVendorKeyModeChange: (String, VendorKeyMode) -> Unit = { _, _ -> },
     debugOverlayEnabled: Boolean = false,
     onDebugOverlayChange: (Boolean) -> Unit = {},
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
@@ -286,6 +292,8 @@ internal fun CameraSettingsContent(
             onConstantFpsChange = onConstantFpsChange,
             constantFpsStabilization = constantFpsStabilization,
             onConstantFpsStabilizationChange = onConstantFpsStabilizationChange,
+            vendorKeyModes = vendorKeyModes,
+            onVendorKeyModeChange = onVendorKeyModeChange,
         )
 
         SettingsSection(title = stringResource(R.string.settings_mirror_front)) {

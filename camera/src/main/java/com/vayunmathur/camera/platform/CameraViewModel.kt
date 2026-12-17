@@ -236,6 +236,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val constantFpsStabilizationMutable =
         MutableStateFlow(com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF)
     val constantFpsStabilization = constantFpsStabilizationMutable.asStateFlow()
+    internal val constantFpsKeyModesMutable =
+        MutableStateFlow<Map<String, com.vayunmathur.camera.platform.camera2.VendorKeyMode>>(emptyMap())
+    val constantFpsKeyModes = constantFpsKeyModesMutable.asStateFlow()
     /** Manual Mbps per resolution; a missing key means Auto (the adaptive policy). */
     internal val manualVideoBitrateMutable =
         MutableStateFlow<Map<com.vayunmathur.camera.domain.VideoQualityTier, Int>>(emptyMap())
@@ -424,6 +427,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** `elapsedRealtime` of the frame behind [lastFocusedDistance]. */
     @Volatile internal var lastFocusedAtMs = 0L
 
+    /** `elapsedRealtime` of the newest preview result; the tap-scan watchdog reads it. */
+    @Volatile internal var lastFrameMs = 0L
+
     /** Bumped by every tap; a pending focus lock only applies if no newer tap came. */
     internal var focusTapGeneration = 0
 
@@ -437,6 +443,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
             result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastAeExposureNanos = it }
             result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE)?.let { lastAeState = it }
             result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH)?.let { lastFocalLengthMm = it }
+            lastFrameMs = android.os.SystemClock.elapsedRealtime()
             frameRateMeter.onFrame(System.nanoTime())
             cameraEventLog.onResult(result)
             // Only a settled focus counts: mid-scan the reported distance is a moving point.

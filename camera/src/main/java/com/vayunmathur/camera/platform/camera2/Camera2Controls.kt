@@ -40,6 +40,8 @@ data class Camera2ControlState(
     val constantFps: Boolean = false,
     /** Stabilization the constant-fps request asks for (only read while [constantFps]). */
     val constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
+    /** Per-key test overrides for the constant-fps request keys (only read while [constantFps]). */
+    val constantFpsKeyModes: Map<String, VendorKeyMode> = emptyMap(),
     /**
      * Focus locked at this lens distance (diopters): AF off, the lens parked there, until a new
      * tap clears it. A tap's AF region alone keeps continuous AF running and refocuses as soon
@@ -178,6 +180,7 @@ object Camera2Controls {
                 ?.takeIf { it in snapshot.aeTargetFpsRanges },
             constantFpsVendor = ConstantFpsVendorKeys.valuesFor(
                 state.constantFps, state.previewFps, snapshot, state.constantFpsStabilization,
+                state.constantFpsKeyModes,
             ),
             afLockDistance = state.afLockDistance,
             afTapScan = state.afTapScan,

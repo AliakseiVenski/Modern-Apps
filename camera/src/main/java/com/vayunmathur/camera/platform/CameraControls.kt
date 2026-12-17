@@ -166,15 +166,26 @@ fun CameraViewModel.tapToFocusAt(xFraction: Float, yFraction: Float, locked: Boo
     return true
 }
 
-/** A plain tap holds its one AF scan for [TAP_FOCUS_HOLD_MS], then continuous AF takes over again. */
+/**
+ * A plain tap holds its one AF scan for [TAP_FOCUS_HOLD_MS], then continuous AF takes over again.
+ * The HAL sometimes stalls the preview mid-scan until the scan is cancelled, so a frame gap over
+ * [TAP_FOCUS_STALL_MS] releases it early.
+ */
 private fun CameraViewModel.releaseTapScanLater(session: Camera2Session, generation: Int) {
     viewModelScope.launch {
-        delay(TAP_FOCUS_HOLD_MS)
+        val end = android.os.SystemClock.elapsedRealtime() + TAP_FOCUS_HOLD_MS
+        while (android.os.SystemClock.elapsedRealtime() < end) {
+            delay(TAP_FOCUS_POLL_MS)
+            if (generation != focusTapGeneration || focusLockedMutable.value) return@launch
+            if (android.os.SystemClock.elapsedRealtime() - lastFrameMs > TAP_FOCUS_STALL_MS) break
+        }
         if (generation == focusTapGeneration && !focusLockedMutable.value) session.releaseTapScan()
     }
 }
 
 private const val TAP_FOCUS_HOLD_MS = 3_000L
+private const val TAP_FOCUS_POLL_MS = 50L
+private const val TAP_FOCUS_STALL_MS = 100L
 
 /**
  * A locked tap first lets AF focus at the tapped point, then parks the lens at the distance of the

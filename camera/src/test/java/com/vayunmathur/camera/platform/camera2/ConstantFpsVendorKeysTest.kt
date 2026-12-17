@@ -95,4 +95,19 @@ class ConstantFpsVendorKeysTest {
         assertContentEquals(floatArrayOf(2f, 30f, 60f), ConstantFpsVendorKeys.dynamicFpsConfig(60))
         assertContentEquals(floatArrayOf(2f, 30f, 30f), ConstantFpsVendorKeys.dynamicFpsConfig(30))
     }
+
+    @Test fun keyModesSurviveStorageAndStockIsNotStored() {
+        val modes = mapOf(
+            ConstantFpsVendorKeys.SUPER_ZOOM to VendorKeyMode.FLIPPED,
+            ConstantFpsVendorKeys.CURRENT_MODE to VendorKeyMode.NOT_SENT,
+            ConstantFpsVendorKeys.IS_MOTCAMERA2 to VendorKeyMode.STOCK,
+        )
+        val stored = ConstantFpsVendorKeys.encodeModes(modes)
+        assertEquals(modes.filterValues { it != VendorKeyMode.STOCK }, ConstantFpsVendorKeys.decodeModes(stored))
+    }
+
+    @Test fun malformedStoredModesAreDropped() {
+        assertEquals(emptyMap(), ConstantFpsVendorKeys.decodeModes("junk;a=B;${ConstantFpsVendorKeys.SUPER_ZOOM}=NOPE"))
+        assertEquals(emptyMap(), ConstantFpsVendorKeys.decodeModes(""))
+    }
 }

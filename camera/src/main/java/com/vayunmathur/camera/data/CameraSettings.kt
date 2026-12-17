@@ -11,6 +11,8 @@ import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
 import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
+import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
+import com.vayunmathur.camera.platform.camera2.VendorKeyMode
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.platform.CameraMode
 import com.vayunmathur.camera.platform.CameraViewModel
@@ -59,6 +61,9 @@ private fun CameraViewModel.loadCaptureSettings() {
     ds.getString("camera_constant_fps_stabilization")?.let { name ->
         runCatching { ConstantFpsStabilization.valueOf(name) }.getOrNull()
             ?.let { constantFpsStabilizationMutable.value = it }
+    }
+    ds.getString("camera_constant_fps_key_modes")?.let {
+        constantFpsKeyModesMutable.value = ConstantFpsVendorKeys.decodeModes(it)
     }
     manualVideoBitrateMutable.value = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD).mapNotNull { tier ->
         ds.getString(manualBitrateKey(tier))?.toIntOrNull()?.let { mbps ->
@@ -240,6 +245,12 @@ fun CameraViewModel.setConstantFps(enabled: Boolean) {
 fun CameraViewModel.setConstantFpsStabilization(stabilization: ConstantFpsStabilization) {
     constantFpsStabilizationMutable.value = stabilization
     viewModelScope.launch { ds.setString("camera_constant_fps_stabilization", stabilization.name) }
+}
+
+fun CameraViewModel.setConstantFpsKeyMode(key: String, mode: VendorKeyMode) {
+    val modes = constantFpsKeyModesMutable.value + (key to mode)
+    constantFpsKeyModesMutable.value = modes
+    viewModelScope.launch { ds.setString("camera_constant_fps_key_modes", ConstantFpsVendorKeys.encodeModes(modes)) }
 }
 
 fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {

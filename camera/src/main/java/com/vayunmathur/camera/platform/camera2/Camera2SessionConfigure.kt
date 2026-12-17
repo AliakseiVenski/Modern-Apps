@@ -158,6 +158,7 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
         } else {
             val vendor = ConstantFpsVendorKeys.valuesFor(
                 controls.constantFps, controls.previewFps, snapshot, controls.constantFpsStabilization,
+                controls.constantFpsKeyModes,
             )
             if (vendor != null) {
                 // Session keys are read only at configure; the repeating request repeats them.

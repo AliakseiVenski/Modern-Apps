@@ -23,6 +23,9 @@ enum class ConstantFpsStabilization {
     EIS,
 }
 
+/** What a tunable constant-fps request key does: the stock value, left out, or the opposite value. */
+enum class VendorKeyMode { STOCK, NOT_SENT, FLIPPED }
+
 /**
  * Constant video frame rate on Qualcomm/Motorola HALs, done the way the stock
  * Motorola camera does it: the settings below are what its live recording request
@@ -59,10 +62,30 @@ object ConstantFpsVendorKeys {
     const val SUPER_ZOOM = "com.lenovo.moto.control.super_zoom"
     const val EXTENDED_MAX_ZOOM = "org.codeaurora.qcamera3.sessionParameters.ExtendedMaxZoom"
 
+    /** Not a vendor key: the face detection FULL the stock request carries, tunable with the keys. */
+    const val FACE_DETECT = "statistics.faceDetectMode"
+
     val NAMES: Set<String> = setOf(
         IQ_DYNAMIC_FPS_ENABLE, DYNAMIC_FPS_CONFIG, IS_MOTCAMERA2, CURRENT_MODE, VSTAB_SMART_EIS_ENABLE,
         SAT_FALLBACK_W2UW, SUPER_ZOOM, EXTENDED_MAX_ZOOM,
     )
+
+    /** What Settings lists to test one by one: the key and whether it has a flipped value (else on/off only). */
+    val TUNABLE: List<Pair<String, Boolean>> = listOf(
+        IQ_DYNAMIC_FPS_ENABLE to true, DYNAMIC_FPS_CONFIG to false, IS_MOTCAMERA2 to true,
+        CURRENT_MODE to true, VSTAB_SMART_EIS_ENABLE to true, SAT_FALLBACK_W2UW to true,
+        SUPER_ZOOM to true, EXTENDED_MAX_ZOOM to true, FACE_DETECT to false,
+    )
+
+    /** Persisted form of the non-stock modes: `name=MODE;name=MODE`. */
+    fun encodeModes(modes: Map<String, VendorKeyMode>): String =
+        modes.filterValues { it != VendorKeyMode.STOCK }.entries.joinToString(";") { "${it.key}=${it.value.name}" }
+
+    fun decodeModes(text: String): Map<String, VendorKeyMode> = text.split(';').mapNotNull { part ->
+        val (name, mode) = part.split('=', limit = 2).takeIf { it.size == 2 } ?: return@mapNotNull null
+        runCatching { VendorKeyMode.valueOf(mode) }.getOrNull()?.takeIf { name in TUNABLE.map { t -> t.first } }
+            ?.let { name to it }
+    }.toMap()
 
     /**
      * What one video stream at [fps] writes; [keys] are the listed ones among [NAMES];
@@ -77,6 +100,8 @@ object ConstantFpsVendorKeys {
         val noOis: Boolean = false,
         /** Also turns face detection FULL on (the stock request does, mine had it off). */
         val faceDetect: Boolean = false,
+        /** Per-key overrides for testing; a key not listed sends its stock value. */
+        val modes: Map<String, VendorKeyMode> = emptyMap(),
     )
 
     /** [Values] for a constant-fps video stream, or null when off or the lens lists none. */
@@ -85,6 +110,7 @@ object ConstantFpsVendorKeys {
         fps: Int?,
         snapshot: LensCharacteristicsSnapshot,
         stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
+        modes: Map<String, VendorKeyMode> = emptyMap(),
     ): Values? =
         if (constantFps && fps != null && snapshot.constantFpsVendorKeys.isNotEmpty()) {
             Values(
@@ -96,6 +122,7 @@ object ConstantFpsVendorKeys {
                 noOis = stabilization == ConstantFpsStabilization.NO_OIS &&
                     CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF in snapshot.opticalStabilizationModes,
                 faceDetect = CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL in snapshot.faceDetectModes,
+                modes = modes,
             )
         } else {
             null
@@ -113,26 +140,24 @@ object ConstantFpsVendorKeys {
      * The types are the stock request's: `is_motcamera2` is a byte, the others int32 or float[3].
      */
     fun CaptureRequest.Builder.applyConstantFps(values: Values) {
-        setVendor(values, IQ_DYNAMIC_FPS_ENABLE, Int::class.javaObjectType, 0)
+        setVendor(values, IQ_DYNAMIC_FPS_ENABLE, Int::class.javaObjectType, 0, 1)
         setVendor(values, DYNAMIC_FPS_CONFIG, FloatArray::class.java, dynamicFpsConfig(values.fps))
-        setVendor(values, IS_MOTCAMERA2, Byte::class.javaObjectType, 1.toByte())
-        setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1)
-        setVendor(
-            values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType,
-            if (values.stabilization == ConstantFpsStabilization.OFF ||
-                values.stabilization == ConstantFpsStabilization.NO_OIS
-            ) {
-                0
-            } else {
-                1
-            },
-        )
+        setVendor(values, IS_MOTCAMERA2, Byte::class.javaObjectType, 1.toByte(), 0.toByte())
+        setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1, 0)
+        val smartEis = if (values.stabilization == ConstantFpsStabilization.OFF ||
+            values.stabilization == ConstantFpsStabilization.NO_OIS
+        ) {
+            0
+        } else {
+            1
+        }
+        setVendor(values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType, smartEis, 1 - smartEis)
         // Explicit zeros the stock request carries: Motorola's wide-to-ultrawide camera fallback and
         // super zoom, and the extended max zoom; unset, the HAL applies its own defaults.
-        setVendor(values, SAT_FALLBACK_W2UW, Byte::class.javaObjectType, 0.toByte())
-        setVendor(values, SUPER_ZOOM, Byte::class.javaObjectType, 0.toByte())
-        setVendor(values, EXTENDED_MAX_ZOOM, Int::class.javaObjectType, 0)
-        if (values.faceDetect) {
+        setVendor(values, SAT_FALLBACK_W2UW, Byte::class.javaObjectType, 0.toByte(), 1.toByte())
+        setVendor(values, SUPER_ZOOM, Byte::class.javaObjectType, 0.toByte(), 1.toByte())
+        setVendor(values, EXTENDED_MAX_ZOOM, Int::class.javaObjectType, 0, 1)
+        if (values.faceDetect && values.modes[FACE_DETECT] != VendorKeyMode.NOT_SENT) {
             set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL)
         }
         if (values.noOis) {
@@ -143,9 +168,20 @@ object ConstantFpsVendorKeys {
         }
     }
 
-    private fun <T : Any> CaptureRequest.Builder.setVendor(values: Values, name: String, type: Class<T>, value: T) {
+    private fun <T : Any> CaptureRequest.Builder.setVendor(
+        values: Values,
+        name: String,
+        type: Class<T>,
+        value: T,
+        flipped: T = value,
+    ) {
         if (name !in values.keys) return
-        runCatching { set(CaptureRequest.Key(name, type), value) }.onFailure { logRejected(name, it) }
+        val sent = when (values.modes[name] ?: VendorKeyMode.STOCK) {
+            VendorKeyMode.STOCK -> value
+            VendorKeyMode.NOT_SENT -> return
+            VendorKeyMode.FLIPPED -> flipped
+        }
+        runCatching { set(CaptureRequest.Key(name, type), sent) }.onFailure { logRejected(name, it) }
     }
 
     private fun logRejected(key: String, error: Throwable) {

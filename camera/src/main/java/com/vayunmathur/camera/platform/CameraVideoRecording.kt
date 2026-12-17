@@ -183,6 +183,7 @@ internal fun CameraViewModel.startRecording() {
         zoomRatio = effectiveZoomRatioForMode(recordingMode, zoomRatioMutable.value),
         constantFps = constantFpsMutable.value,
         constantFpsStabilization = constantFpsStabilizationMutable.value,
+        constantFpsKeyModes = constantFpsKeyModesMutable.value,
         // The viewfinder's focus lock (long-press) only sets AF regions on the preview session, which
         // is torn down below; carry its settled focus distance into the take so the lens stops hunting.
         lockFocusDistance = lastFocusedDistance.takeIf { focusLockedMutable.value },

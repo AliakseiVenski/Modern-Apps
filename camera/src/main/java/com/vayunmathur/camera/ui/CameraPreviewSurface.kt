@@ -62,6 +62,7 @@ internal fun CameraPreviewSurface(
     val videoFps by viewModel.videoFrameRate.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
     val constantFpsStabilization by viewModel.constantFpsStabilization.collectAsState()
+    val constantFpsKeyModes by viewModel.constantFpsKeyModes.collectAsState()
     val sessionRecordingSurface by viewModel.sessionRecordingSurface.collectAsState()
     val sessionRecording by viewModel.sessionRecordingActive.collectAsState()
 
@@ -152,6 +153,7 @@ internal fun CameraPreviewSurface(
                 previewFps = videoFps.takeIf { state.cameraMode == com.vayunmathur.camera.platform.CameraMode.VIDEO },
                 constantFps = constantFps,
                 constantFpsStabilization = constantFpsStabilization,
+                constantFpsKeyModes = constantFpsKeyModes,
                 flashSetting = when (state.flashMode) {
                     com.vayunmathur.camera.platform.FlashMode.ON ->
                         com.vayunmathur.camera.domain.FlashSetting.ON

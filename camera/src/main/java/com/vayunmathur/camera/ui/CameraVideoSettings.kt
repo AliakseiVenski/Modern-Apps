@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
+import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
+import com.vayunmathur.camera.platform.camera2.VendorKeyMode
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.library.ui.FilterChip
 import com.vayunmathur.library.ui.SettingsSection
@@ -40,6 +42,8 @@ fun CameraVideoSettings(
     onConstantFpsChange: (Boolean) -> Unit = {},
     constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
+    vendorKeyModes: Map<String, VendorKeyMode> = emptyMap(),
+    onVendorKeyModeChange: (String, VendorKeyMode) -> Unit = { _, _ -> },
 ) {
     Column(modifier = modifier) {
         SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
@@ -88,6 +92,35 @@ fun CameraVideoSettings(
                                 )
                             },
                         )
+                    }
+                }
+                Text(
+                    stringResource(R.string.settings_constant_fps_keys),
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                )
+                ConstantFpsVendorKeys.TUNABLE.forEach { (key, flippable) ->
+                    Text(key.substringAfterLast('.'), modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        VendorKeyMode.entries.filter { flippable || it != VendorKeyMode.FLIPPED }.forEach { mode ->
+                            FilterChip(
+                                selected = mode == (vendorKeyModes[key] ?: VendorKeyMode.STOCK),
+                                onClick = { onVendorKeyModeChange(key, mode) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (mode) {
+                                                VendorKeyMode.STOCK -> R.string.constant_fps_key_stock
+                                                VendorKeyMode.NOT_SENT -> R.string.constant_fps_key_not_sent
+                                                VendorKeyMode.FLIPPED -> R.string.constant_fps_key_flipped
+                                            }
+                                        )
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
