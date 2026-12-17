@@ -18,7 +18,7 @@ import android.hardware.camera2.CaptureRequest
  * ([LensCharacteristicsSnapshot.constantFpsVendorKeys]) are written, so other
  * devices never see them.
  */
-internal object ConstantFpsVendorKeys {
+object ConstantFpsVendorKeys {
     const val IQ_DYNAMIC_FPS_ENABLE = "com.lenovo.moto.control.IQdynamicFPS_enable"
     const val DYNAMIC_FPS_CONFIG = "org.codeaurora.qcamera3.sessionParameters.dynamicFPSConfig"
 
