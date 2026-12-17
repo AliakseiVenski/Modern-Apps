@@ -228,6 +228,11 @@ internal fun CameraViewModel.startRecording() {
         // The viewfinder's focus lock (long-press) only sets AF regions on the preview session, which
         // is torn down below; carry its settled focus distance into the take so the lens stops hunting.
         lockFocusDistance = lastFocusedDistance.takeIf { focusLockedMutable.value },
+        // The EV slider only reached the viewfinder session; the take's own request needs it too.
+        exposureCompEv = snapshot0?.exposureCompensationEvRange?.let { range ->
+            val value = exposureCompensationMutable.value
+            if (value >= 0f) value * range.upper else -value * range.lower
+        } ?: 0f,
     )
     val controller = com.vayunmathur.camera.domain.LiveBitrateController(decision, fixed = manualMbps != null)
     val engine = Camera2VideoRecordingEngine(

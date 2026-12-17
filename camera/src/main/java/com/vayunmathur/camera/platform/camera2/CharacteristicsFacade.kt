@@ -186,6 +186,8 @@ data class LensCharacteristicsSnapshot(
      * (empty on non-Qualcomm/Motorola HALs): the constant-frame-rate vendor keys it accepts.
      */
     val constantFpsVendorKeys: Set<String> = emptySet(),
+    /** `STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES` (`CameraMetadata.STATISTICS_FACE_DETECT_MODE_*`). */
+    val faceDetectModes: List<Int> = emptyList(),
 ) {
     val lensFacing: LensFacing? = when (lensFacingRaw) {
         CameraMetadata.LENS_FACING_BACK -> LensFacing.BACK
@@ -336,6 +338,7 @@ class CharacteristicsFacade private constructor(
             rawReferenceIlluminant1: Int? = null,
             rawReferenceIlluminant2: Int? = null,
             constantFpsVendorKeys: Set<String> = emptySet(),
+            faceDetectModes: List<Int> = emptyList(),
         ): CharacteristicsFacade = fromSnapshot(
             LensCharacteristicsSnapshot(
                 cameraId = cameraId,
@@ -379,6 +382,7 @@ class CharacteristicsFacade private constructor(
                 rawReferenceIlluminant1 = rawReferenceIlluminant1,
                 rawReferenceIlluminant2 = rawReferenceIlluminant2,
                 constantFpsVendorKeys = constantFpsVendorKeys,
+                faceDetectModes = faceDetectModes,
             ),
         )
 
@@ -499,6 +503,8 @@ class CharacteristicsFacade private constructor(
                         (chars.availableCaptureRequestKeys + chars.availableSessionKeys)
                             .map { it.name }.filterTo(mutableSetOf()) { it in ConstantFpsVendorKeys.NAMES }
                     }.getOrDefault(emptySet()),
+                    faceDetectModes =
+                        get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.toList().orEmpty(),
                 ),
             )
         }

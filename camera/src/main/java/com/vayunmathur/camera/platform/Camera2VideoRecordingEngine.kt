@@ -86,6 +86,8 @@ data class CustomRecordingConfig(
      * there. Null keeps continuous AF. Set when the user locked focus in the viewfinder.
      */
     val lockFocusDistance: Float? = null,
+    /** AE exposure compensation in EV stops from the viewfinder's slider; 0 = none. */
+    val exposureCompEv: Float = 0f,
 )
 
 /** Read-back summary of a finished file (see [Camera2VideoRecordingEngine.validateOutput]). */
@@ -379,7 +381,7 @@ class Camera2VideoRecordingEngine(
                         "ConstantFps",
                         "recording constantFps=${config.constantFps} fps=${config.captureFps} " +
                             "stabilization=${config.constantFpsStabilization} " +
-                            "lockedFocus=${config.lockFocusDistance} " +
+                            "lockedFocus=${config.lockFocusDistance} ev=${config.exposureCompEv} " +
                             "vendorKeys=${lensSnapshot?.constantFpsVendorKeys}",
                     )
                     val stateCallback = object : CameraCaptureSession.StateCallback() {
@@ -498,6 +500,12 @@ class Camera2VideoRecordingEngine(
                 android.util.Range(config.captureFps, config.captureFps)
             )
             constantFpsVendor?.let { applyConstantFps(it) }
+            lensSnapshot?.let { snapshot ->
+                set(
+                    CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,
+                    com.vayunmathur.camera.platform.camera2.Camera2Controls.evToSteps(config.exposureCompEv, snapshot),
+                )
+            }
             config.lockFocusDistance?.let { distance ->
                 set(CaptureRequest.CONTROL_AF_MODE, android.hardware.camera2.CameraMetadata.CONTROL_AF_MODE_OFF)
                 set(CaptureRequest.LENS_FOCUS_DISTANCE, distance)

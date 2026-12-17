@@ -57,6 +57,16 @@ class ConstantFpsVendorKeysTest {
         assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola, ConstantFpsStabilization.NO_OIS)?.noOis)
     }
 
+    @Test fun faceDetectionIsOnlyAskedForWhenTheLensHasFullMode() {
+        val withFaces = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+            faceDetectModes = listOf(0, 1, 2),
+        ).snapshot
+        assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withFaces)?.faceDetect)
+        assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola)?.faceDetect)
+    }
+
     @Test fun noStabilizationIsTheDefault() {
         // The recording log with None held 1/60 s in the dark with no crop or lens-motor chirp.
         val withEis = CharacteristicsFacade.fromFakeMap(

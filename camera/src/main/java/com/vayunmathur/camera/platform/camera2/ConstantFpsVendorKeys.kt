@@ -42,6 +42,10 @@ enum class ConstantFpsStabilization {
  * - [VSTAB_SMART_EIS_ENABLE] = 1 and `CONTROL_VIDEO_STABILIZATION_MODE_ON`: the stock app
  *   records with EIS, which usually caps the exposure per frame. Cost: EIS crops the
  *   frame a little.
+ * - [SAT_FALLBACK_W2UW], [SUPER_ZOOM], [EXTENDED_MAX_ZOOM] = 0 and face detection FULL: also in
+ *   the stock request and absent from this app's. With face detection off (scene mode
+ *   FACE_PRIORITY) auto exposure flapped CONVERGED/SEARCHING with a ~100 ms frame gap on each
+ *   re-search; the stock app's stays converged.
  *
  * All are request keys and session keys on these HALs, so they are set on the
  * session parameters and on every repeating request. Only keys the lens lists
@@ -54,9 +58,13 @@ object ConstantFpsVendorKeys {
     const val IS_MOTCAMERA2 = "com.lenovo.moto.clientapp.is_motcamera2"
     const val CURRENT_MODE = "com.lenovo.moto.clientapp.current_mode"
     const val VSTAB_SMART_EIS_ENABLE = "com.lenovo.moto.control.vstab_smarteis_enable"
+    const val SAT_FALLBACK_W2UW = "com.lenovo.moto.SATFallback.W2UW"
+    const val SUPER_ZOOM = "com.lenovo.moto.control.super_zoom"
+    const val EXTENDED_MAX_ZOOM = "org.codeaurora.qcamera3.sessionParameters.ExtendedMaxZoom"
 
     val NAMES: Set<String> = setOf(
         IQ_DYNAMIC_FPS_ENABLE, DYNAMIC_FPS_CONFIG, IS_MOTCAMERA2, CURRENT_MODE, VSTAB_SMART_EIS_ENABLE,
+        SAT_FALLBACK_W2UW, SUPER_ZOOM, EXTENDED_MAX_ZOOM,
     )
 
     /**
@@ -70,6 +78,8 @@ object ConstantFpsVendorKeys {
         val stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
         val eis: Boolean = false,
         val noOis: Boolean = false,
+        /** Also turns face detection FULL on (the stock request does, mine had it off). */
+        val faceDetect: Boolean = false,
     )
 
     /** [Values] for a constant-fps video stream, or null when off or the lens lists none. */
@@ -88,6 +98,7 @@ object ConstantFpsVendorKeys {
                     CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
                 noOis = stabilization == ConstantFpsStabilization.NO_OIS &&
                     CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF in snapshot.opticalStabilizationModes,
+                faceDetect = CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL in snapshot.faceDetectModes,
             )
         } else {
             null
@@ -119,6 +130,14 @@ object ConstantFpsVendorKeys {
                 1
             },
         )
+        // Explicit zeros the stock request carries: Motorola's wide-to-ultrawide camera fallback and
+        // super zoom, and the extended max zoom; unset, the HAL applies its own defaults.
+        setVendor(values, SAT_FALLBACK_W2UW, Byte::class.javaObjectType, 0.toByte())
+        setVendor(values, SUPER_ZOOM, Byte::class.javaObjectType, 0.toByte())
+        setVendor(values, EXTENDED_MAX_ZOOM, Int::class.javaObjectType, 0)
+        if (values.faceDetect) {
+            set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL)
+        }
         if (values.noOis) {
             set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF)
         }
