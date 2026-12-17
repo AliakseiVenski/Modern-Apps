@@ -54,6 +54,7 @@ private fun CameraViewModel.loadCaptureSettings() {
     ds.getString("camera_video_fps")?.toIntOrNull()?.takeIf { it == 30 || it == 60 }?.let {
         videoFrameRateMutable.value = it
     }
+    ds.getString("camera_constant_fps")?.let { constantFpsMutable.value = it.toBoolean() }
     manualVideoBitrateMutable.value = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD).mapNotNull { tier ->
         ds.getString(manualBitrateKey(tier))?.toIntOrNull()?.let { mbps ->
             ManualVideoBitrate.rangeMbps(tier)?.let { tier to mbps.coerceIn(it) }
@@ -224,6 +225,11 @@ fun CameraViewModel.setDebugOverlayEnabled(enabled: Boolean) {
 fun CameraViewModel.setVideoFrameRate(fps: Int) {
     videoFrameRateMutable.value = fps
     viewModelScope.launch { ds.setString("camera_video_fps", fps.toString()) }
+}
+
+fun CameraViewModel.setConstantFps(enabled: Boolean) {
+    constantFpsMutable.value = enabled
+    viewModelScope.launch { ds.setString("camera_constant_fps", enabled.toString()) }
 }
 
 fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {

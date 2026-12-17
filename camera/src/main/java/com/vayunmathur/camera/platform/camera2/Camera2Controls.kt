@@ -70,6 +70,8 @@ data class ResolvedRequestParams(
     val tonemapMode: Int? = android.hardware.camera2.CameraMetadata.TONEMAP_MODE_HIGH_QUALITY,
     /** `CONTROL_AE_TARGET_FPS_RANGE`; null leaves the HAL default. */
     val aeTargetFpsRange: android.util.Range<Int>? = null,
+    /** Shutter held by exposure-time-priority AE (constant frame rate); null for plain AE. */
+    val aePriorityExposureNs: Long? = null,
 )
 
 object Camera2Controls {

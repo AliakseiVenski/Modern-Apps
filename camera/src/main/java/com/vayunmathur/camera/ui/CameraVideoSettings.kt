@@ -17,6 +17,7 @@ import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.library.ui.FilterChip
 import com.vayunmathur.library.ui.SettingsSection
+import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Slider
 import com.vayunmathur.library.ui.Text
 import kotlin.math.roundToInt
@@ -34,6 +35,8 @@ fun CameraVideoSettings(
     videoFrameRate: Int,
     onVideoFrameRateChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    constantFps: Boolean = false,
+    onConstantFpsChange: (Boolean) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
@@ -49,6 +52,14 @@ fun CameraVideoSettings(
                     )
                 }
             }
+        }
+
+        SettingsSection(title = stringResource(R.string.settings_constant_fps)) {
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_constant_fps_description),
+                checked = constantFps,
+                onCheckedChange = onConstantFpsChange,
+            )
         }
 
         SettingsSection(title = stringResource(R.string.settings_video_resolution)) {

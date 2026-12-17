@@ -152,6 +152,12 @@ private fun readRawLensOrThrow(
         isLogicalCamera = isLogicalCamera,
     )
     val physicalIds = runCatching { chars.physicalCameraIds }.getOrDefault(emptySet())
+    Log.status(
+        "CameraCaps",
+        "id=$cameraId logical=$isLogicalCamera facing=$facing focal=${focal}mm " +
+            "iso=${runCatching { chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) }.getOrNull()} " +
+            "aePriorityModes=${com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.aePriorityModesOf(chars)}",
+    )
     return RawLens(candidate, physicalIds)
 }
 

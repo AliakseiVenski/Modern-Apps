@@ -259,13 +259,46 @@ class Camera2Session(
         }
     }
 
-    /** Pins the preview frame rate (null = HAL default), keeping other controls. */
-    fun setPreviewFps(fps: Int?) {
+    /**
+     * Pins the preview frame rate (null = HAL default), keeping other controls.
+     * [constantFps] also holds the shutter at 1/fps in the dark (see `ConstantFpsController`).
+     */
+    fun setPreviewFps(fps: Int?, constantFps: Boolean = false) {
         executor.execute {
-            if (controls.previewFps == fps) return@execute
+            val controllerFps = fps?.takeIf { constantFps && snapshot.supportsExposureTimePriority }
+            val controllerChanged = constantFpsController?.fps != controllerFps
+            if (controls.previewFps == fps && !controllerChanged) return@execute
             controls = controls.copy(previewFps = fps)
+            if (controllerChanged) {
+                constantFpsController = controllerFps?.let { com.vayunmathur.camera.domain.ConstantFpsController(it) }
+                com.vayunmathur.library.log.Log.status(
+                    "ConstantFps",
+                    "viewfinder requested=$constantFps fps=$fps controller=${constantFpsController != null} " +
+                        "aePriorityModes=${snapshot.aePriorityModes}",
+                )
+            }
             issueRepeatingRequest()
         }
+    }
+
+    /**
+     * Constant-frame-rate controller for the video viewfinder (null when off,
+     * outside video mode, or without exposure-time-priority AE). Executor-only.
+     */
+    private var constantFpsController: com.vayunmathur.camera.domain.ConstantFpsController? = null
+
+    /** Feeds one preview result to the constant-fps controller; re-issues the request on a mode change. */
+    private fun feedConstantFps(raw: RawStillMetadata) {
+        val controller = constantFpsController ?: return
+        // Manual exposure turns AE off: its long shutter is the user's choice, not an AE stretch.
+        if (controls.exposureTimeNs != null || controls.sensitivityIso != null) return
+        if (!controller.onResult(raw.exposureTimeNs, raw.iso, raw.activePhysicalCameraId)) return
+        com.vayunmathur.library.log.Log.status(
+            "ConstantFps",
+            "viewfinder ${if (controller.priorityExposureNs != null) "hold shutter" else "plain AE"} " +
+                "exposure=${raw.exposureTimeNs} iso=${raw.iso} physical=${raw.activePhysicalCameraId}",
+        )
+        issueRepeatingRequest()
     }
 
     /** Applies torch on/off, keeping other controls. */
@@ -542,6 +575,7 @@ class Camera2Session(
             firstFrameLogged = true
             logInitTiming("first preview frame")
         }
+        feedConstantFps(raw)
         val timestamp = raw.sensorTimestampNs ?: return
         latestPreviewTimestampNs = timestamp
         latestPreviewMeta = raw
@@ -638,6 +672,7 @@ class Camera2Session(
         val surface = previewSurface ?: return
         if (stateMachine.state != SessionState.STREAMING) return
         val params = Camera2Controls.resolve(controls, snapshot)
+            .copy(aePriorityExposureNs = constantFpsController?.priorityExposureNs)
         val targets = listOfNotNull(
             surface, ringOutput?.surface, rawRingOutput?.surface, analysisOutput?.surface,
         )

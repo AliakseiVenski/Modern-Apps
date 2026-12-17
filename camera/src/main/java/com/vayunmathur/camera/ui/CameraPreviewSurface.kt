@@ -60,6 +60,7 @@ internal fun CameraPreviewSurface(
     val useCamera2SloMoPreview = state.useCamera2SloMoPreview
     val wearPreviewActive by viewModel.wearPreviewActive.collectAsState()
     val videoFps by viewModel.videoFrameRate.collectAsState()
+    val constantFps by viewModel.constantFps.collectAsState()
 
     if (
         com.vayunmathur.camera.platform.camera2.RecordingPreviewPolicy
@@ -145,6 +146,7 @@ internal fun CameraPreviewSurface(
                 torchOn = state.torchEnabled,
                 exposureCompEv = state.exposureComp,
                 previewFps = videoFps.takeIf { state.cameraMode == com.vayunmathur.camera.platform.CameraMode.VIDEO },
+                constantFps = constantFps,
                 flashSetting = when (state.flashMode) {
                     com.vayunmathur.camera.platform.FlashMode.ON ->
                         com.vayunmathur.camera.domain.FlashSetting.ON

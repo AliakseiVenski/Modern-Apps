@@ -239,6 +239,7 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
         params.manualSensitivityIso?.let { set(CaptureRequest.SENSOR_SENSITIVITY, it) }
     } else {
         set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+        params.aePriorityExposureNs?.let { applyExposureTimePriority(it) }
     }
     if (params.zoomRatio != null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -343,7 +344,22 @@ internal fun TotalCaptureResult.toRawStillMetadata(): RawStillMetadata = RawStil
             listOf(gains.red, gains.greenEven, gains.greenOdd, gains.blue)
         }
     }.getOrNull(),
+    activePhysicalCameraId = get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
 )
+
+/**
+ * Android 16 hybrid AE: holds [exposureNs] and lets AE adjust only ISO.
+ * Callers gate on `LensCharacteristicsSnapshot.supportsExposureTimePriority`
+ * and only use it while AE is on (manual exposure overrides it).
+ */
+internal fun CaptureRequest.Builder.applyExposureTimePriority(exposureNs: Long) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
+    set(
+        CaptureRequest.CONTROL_AE_PRIORITY_MODE,
+        CameraMetadata.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY,
+    )
+    set(CaptureRequest.SENSOR_EXPOSURE_TIME, exposureNs)
+}
 
 /** Receives every preview capture result, so UI telemetry works outside recording. */
 object CameraPreviewTap {

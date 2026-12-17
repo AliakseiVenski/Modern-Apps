@@ -181,7 +181,14 @@ data class LensCharacteristicsSnapshot(
     /** `SENSOR_REFERENCE_ILLUMINANT1/2` (`CameraMetadata` illuminant codes). */
     val rawReferenceIlluminant1: Int? = null,
     val rawReferenceIlluminant2: Int? = null,
+    /** `CONTROL_AE_AVAILABLE_PRIORITY_MODES` (API 36+, `CONTROL_AE_PRIORITY_MODE_*`); empty when unread. */
+    val aePriorityModes: List<Int> = emptyList(),
 ) {
+    /** True when AE can hold a fixed exposure time and adjust only ISO (Android 16 hybrid AE). */
+    val supportsExposureTimePriority: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+            CameraMetadata.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY in aePriorityModes
+
     val lensFacing: LensFacing? = when (lensFacingRaw) {
         CameraMetadata.LENS_FACING_BACK -> LensFacing.BACK
         CameraMetadata.LENS_FACING_FRONT -> LensFacing.FRONT
@@ -330,6 +337,7 @@ class CharacteristicsFacade private constructor(
             rawForwardMatrix2: List<Float> = emptyList(),
             rawReferenceIlluminant1: Int? = null,
             rawReferenceIlluminant2: Int? = null,
+            aePriorityModes: List<Int> = emptyList(),
         ): CharacteristicsFacade = fromSnapshot(
             LensCharacteristicsSnapshot(
                 cameraId = cameraId,
@@ -372,8 +380,19 @@ class CharacteristicsFacade private constructor(
                 rawForwardMatrix2 = rawForwardMatrix2,
                 rawReferenceIlluminant1 = rawReferenceIlluminant1,
                 rawReferenceIlluminant2 = rawReferenceIlluminant2,
+                aePriorityModes = aePriorityModes,
             ),
         )
+
+        /** `CONTROL_AE_AVAILABLE_PRIORITY_MODES` of [chars]; empty before Android 16 or when unread. */
+        fun aePriorityModesOf(chars: CameraCharacteristics): List<Int> =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+                runCatching {
+                    chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_PRIORITY_MODES)?.toList()
+                }.getOrNull().orEmpty()
+            } else {
+                emptyList()
+            }
 
         /** Reads every field from [chars] exactly once. Never throws on a missing key. */
         fun fromCharacteristics(
@@ -488,6 +507,7 @@ class CharacteristicsFacade private constructor(
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1)?.let { it.toInt() },
                     rawReferenceIlluminant2 =
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.let { it.toInt() },
+                    aePriorityModes = aePriorityModesOf(chars),
                 ),
             )
         }
@@ -549,7 +569,9 @@ class CharacteristicsFacade private constructor(
             com.vayunmathur.library.log.Log.status(
                 "CameraInitTiming",
                 "facade id=$cameraId built in ${android.os.SystemClock.elapsedRealtime() - start}ms " +
-                    "extensions=${extensions.size} cached=${!extensionProbeFailed}",
+                    "extensions=${extensions.size} cached=${!extensionProbeFailed} " +
+                    "aePriorityModes=${facade.snapshot.aePriorityModes} " +
+                    "iso=${facade.snapshot.sensitivityRange} fpsRanges=${facade.snapshot.aeTargetFpsRanges}",
             )
             return facade
         }

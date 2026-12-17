@@ -45,6 +45,7 @@ import com.vayunmathur.camera.data.setNoiseReductionEnabled
 import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
+import com.vayunmathur.camera.data.setConstantFps
 import com.vayunmathur.camera.data.setDebugOverlayEnabled
 import com.vayunmathur.camera.data.setVideoFrameRate
 import com.vayunmathur.camera.data.setVideoResolution
@@ -63,6 +64,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val videoResolution by viewModel.videoResolution.collectAsState()
     val videoFrameRate by viewModel.videoFrameRate.collectAsState()
     val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
+    val constantFps by viewModel.constantFps.collectAsState()
     val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
     val photoFormat by viewModel.photoFormat.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
@@ -160,6 +162,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 onManualVideoBitrateChange = { tier, mbps -> viewModel.setManualVideoBitrate(tier, mbps) },
                 videoFrameRate = videoFrameRate,
                 onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
+                constantFps = constantFps,
+                onConstantFpsChange = { viewModel.setConstantFps(it) },
                 debugOverlayEnabled = debugOverlayEnabled,
                 onDebugOverlayChange = { viewModel.setDebugOverlayEnabled(it) },
                 audioInputDevice = effectiveAudioDevice,
@@ -234,6 +238,8 @@ internal fun CameraSettingsContent(
     onManualVideoBitrateChange: (VideoQualityTier, Int?) -> Unit = { _, _ -> },
     videoFrameRate: Int = 30,
     onVideoFrameRateChange: (Int) -> Unit = {},
+    constantFps: Boolean = false,
+    onConstantFpsChange: (Boolean) -> Unit = {},
     debugOverlayEnabled: Boolean = false,
     onDebugOverlayChange: (Boolean) -> Unit = {},
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
@@ -269,6 +275,8 @@ internal fun CameraSettingsContent(
             onManualBitrateChange = onManualVideoBitrateChange,
             videoFrameRate = videoFrameRate,
             onVideoFrameRateChange = onVideoFrameRateChange,
+            constantFps = constantFps,
+            onConstantFpsChange = onConstantFpsChange,
         )
 
         SettingsSection(title = stringResource(R.string.settings_mirror_front)) {

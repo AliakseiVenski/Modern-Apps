@@ -67,6 +67,8 @@
     <string name="settings_video_bitrate">Bitrate</string>
     <string name="settings_video_frame_rate">Frame rate</string>
     <string name="video_frame_rate_fallback">60 fps is not available here, recording at 30 fps.</string>
+    <string name="settings_constant_fps">Constant frame rate</string>
+    <string name="settings_constant_fps_description">Keep the frame rate steady in the dark: the shutter never gets slower than one frame, so dark scenes record darker instead of dropping frames</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
     <!-- Debug overlay readout. Placeholders: measured fps, target fps, shutter, ISO, focal length in mm, resolution, codec, bitrate in Mbps -->
