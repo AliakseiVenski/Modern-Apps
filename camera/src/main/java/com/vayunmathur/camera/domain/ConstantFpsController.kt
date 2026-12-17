@@ -25,8 +25,12 @@ import kotlin.math.roundToInt
  *   means a darker image). The luma AE produced becomes the target.
  * - Hold: every luma sample nudges ISO toward the target luma
  *   (multiplicative, small steps, dead band) so scene changes are followed
- *   without AE. When ISO sits at or under [exitIso] for [EXIT_SAMPLES]
- *   samples the scene no longer needs a long shutter and AE takes over again.
+ *   without AE. The HAL stretches the shutter even at modest ISO (about
+ *   1/50 s at ISO 150-850 while recording), so low ISO alone never ends a
+ *   hold. It ends only when ISO is at the sensor's floor and the scene is
+ *   still more than [EXIT_MARGIN] brighter than the target for
+ *   [EXIT_SAMPLES] samples: nothing darker is possible at 1/fps, so AE has
+ *   to shorten the shutter itself and will not re-enter.
  * - A change of active physical camera (logical multi-camera zoom crossing a
  *   lens) returns to AE: ISO limits and luma of one sensor say nothing about
  *   another; a still-dark scene re-enters within [ENTER_FRAMES].
@@ -86,7 +90,8 @@ class ConstantFpsController(
             return false
         }
         val range = isoRangeFor(activePhysicalId) ?: return false
-        if (current.iso <= exitIso(range)) {
+        val ratio = targetLuma / max(luma, 1.0)
+        if (current.iso <= range.first && ratio < 1.0 - EXIT_MARGIN) {
             if (++brightSamples >= EXIT_SAMPLES) {
                 reset()
                 aeLuma = luma
@@ -95,7 +100,6 @@ class ConstantFpsController(
         } else {
             brightSamples = 0
         }
-        val ratio = targetLuma / max(luma, 1.0)
         if (abs(ratio - 1.0) < DEAD_BAND) return false
         val step = ratio.pow(STEP_EXPONENT).coerceIn(1.0 / MAX_STEP, MAX_STEP)
         val next = (current.iso * step).roundToInt().coerceIn(range.first, range.last)
@@ -126,21 +130,17 @@ class ConstantFpsController(
         return wasHolding
     }
 
-    /**
-     * ISO at which AE would never stretch the shutter past one frame: it
-     * stretches only once ISO is exhausted, so an eighth of the ceiling (and
-     * at least twice the floor) is bright light with plenty of headroom.
-     */
-    private fun exitIso(range: IntRange): Int = max(range.first * 2, range.last / 8)
-
     companion object {
         private const val NANOS_PER_SECOND = 1_000_000_000L
 
         /** Consecutive over-long exposures before hold engages (~50-100 ms at 30-60 fps). */
         const val ENTER_FRAMES = 3
 
-        /** Luma samples at or under the exit ISO before AE takes over again (~1 s at 15 Hz). */
+        /** Luma samples at the ISO floor, still too bright, before AE takes over again (~1 s at 15 Hz). */
         const val EXIT_SAMPLES = 15
+
+        /** How much brighter than the target (as 1 - target/luma) the scene must be at the ISO floor to exit. */
+        const val EXIT_MARGIN = 0.1
 
         /** Minimum gap between luma samples fed by the callers. */
         const val LUMA_SAMPLE_INTERVAL_MS = 66L

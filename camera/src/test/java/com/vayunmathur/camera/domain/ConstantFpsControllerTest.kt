@@ -119,18 +119,46 @@ class ConstantFpsControllerTest {
     }
 
     @Test
-    fun sustained_low_iso_returns_to_ae() {
-        val controller = held(iso = 3000, luma = 60.0)
-        // Bright scene drives ISO down to the exit threshold (max(2 * floor, ceiling / 8)).
-        repeat(200) { controller.onLuma(200.0) }
+    fun moderate_iso_never_returns_to_ae() {
+        // Recording logs showed the HAL at 1/50 s with ISO only 150-850: a long shutter at a
+        // modest ISO is exactly what must stay held, or hold and AE alternate every ~1.5 s.
+        val controller = held(iso = 668, luma = 60.0)
+        assertFalse(controller.lumas(300, 60.0))
+        assertNotNull(controller.hold)
+    }
+
+    /** Narrow range so the ISO floor (100) is reached within a few samples; hold starts at ISO 182. */
+    private fun floorController(): ConstantFpsController =
+        ConstantFpsController(fps) { 100..400 }.also {
+            it.lumas(5, 60.0)
+            assertTrue(it.results(ConstantFpsController.ENTER_FRAMES, long, 100))
+        }
+
+    @Test
+    fun a_much_brighter_scene_at_the_iso_floor_returns_to_ae() {
+        val controller = floorController()
+        // ISO falls to the floor within ~5 samples, then 15 too-bright samples end the hold.
+        assertTrue(controller.lumas(100, 120.0))
         assertNull(controller.hold)
     }
 
     @Test
-    fun a_brief_dip_does_not_return_to_ae() {
-        val controller = held(iso = 3000, luma = 60.0)
-        // One sample far brighter than the target pulls ISO down once; nothing sustained.
-        controller.onLuma(200.0)
+    fun a_slightly_brighter_scene_at_the_iso_floor_stays_in_hold() {
+        val controller = floorController()
+        controller.lumas(10, 120.0)
+        assertNotNull(controller.hold)
+        // 5% over target: inside the exit margin, however long it lasts.
+        assertFalse(controller.lumas(100, 63.0))
+        assertNotNull(controller.hold)
+    }
+
+    @Test
+    fun a_brief_bright_spell_at_the_floor_does_not_return_to_ae() {
+        val controller = floorController()
+        controller.lumas(6, 120.0) // ISO reaches the floor after 5 samples; one too-bright sample counted
+        controller.lumas(ConstantFpsController.EXIT_SAMPLES - 2, 120.0)
+        controller.onLuma(60.0) // back at the target: the count restarts
+        controller.lumas(ConstantFpsController.EXIT_SAMPLES - 2, 120.0)
         assertNotNull(controller.hold)
     }
 
