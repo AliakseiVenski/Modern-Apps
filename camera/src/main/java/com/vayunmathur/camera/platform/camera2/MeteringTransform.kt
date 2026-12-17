@@ -74,8 +74,9 @@ object MeteringTransform {
     /**
      * Rotates a normalised viewfinder point into sensor orientation.
      * [relativeRotationDegrees] is `(sensorOrientation - displayRotation)`
-     * normalised to 0/90/180/270: how far sensor space is rotated clockwise
-     * from what the user sees. Front lenses mirror the preview, so the
+     * normalised to 0/90/180/270: how far the sensor image must be rotated
+     * clockwise to appear upright (a sensor at 90 maps a viewfinder point
+     * `(x, y)` to sensor `(y, 1-x)`). Front lenses mirror the preview, so the
      * x-axis flips before rotation when [mirrored].
      */
     fun rotateViewfinderPoint(
@@ -86,9 +87,9 @@ object MeteringTransform {
     ): Pair<Float, Float> {
         val mx = if (mirrored) 1f - x else x
         return when (((relativeRotationDegrees % 360) + 360) % 360) {
-            90 -> (1f - y) to mx
+            90 -> y to (1f - mx)
             180 -> (1f - mx) to (1f - y)
-            270 -> y to (1f - mx)
+            270 -> (1f - y) to mx
             else -> mx to y
         }
     }
