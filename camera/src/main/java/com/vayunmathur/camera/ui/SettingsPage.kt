@@ -46,6 +46,7 @@ import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
 import com.vayunmathur.camera.data.setConstantFps
+import com.vayunmathur.camera.data.setConstantFpsKeyMode
 import com.vayunmathur.camera.data.setConstantFpsStabilization
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.camera.platform.camera2.VendorKeyMode
