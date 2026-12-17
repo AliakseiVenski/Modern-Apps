@@ -45,6 +45,10 @@ class Camera2RecordingCore(
     val lifecycle = SharedRecordingCoreLifecycle(ownership)
     private val encoderHandoff = EncoderSurfaceHandoff()
 
+    /** Encoded sample bytes (video + audio) handed to the muxer so far; the debug overlay shows it. */
+    private val sampleBytes = java.util.concurrent.atomic.AtomicLong(0L)
+    val recordedBytes: Long get() = sampleBytes.get()
+
     private var preparedEncoderSurface: Surface? = null
     private var videoCodec: MediaCodec? = null
     private var audioCodec: MediaCodec? = null
@@ -306,6 +310,7 @@ class Camera2RecordingCore(
                                     info.flags,
                                 )
                             }
+                            sampleBytes.addAndGet(adjusted.size.toLong())
                             muxer?.writeSampleData(trackIndex, buffer, adjusted)
                         }
                     }

@@ -67,7 +67,7 @@
     <string name="settings_video_bitrate">Bitrate</string>
     <string name="settings_video_frame_rate">Frame rate</string>
     <string name="video_frame_rate_fallback">60 fps is not available here, recording at 30 fps.</string>
-    <string name="settings_constant_fps">Constant frame rate</string>
+    <string name="settings_constant_fps">Constant FPS</string>
     <!-- Label above chips choosing how much video stabilization (EIS, electronic image stabilization) is used while the frame rate is held -->
     <string name="settings_constant_fps_stabilization">Stabilization while holding the frame rate</string>
     <!-- Stabilization chip: no stabilization at all, not even the optical one (OIS, the lens-shift stabilizer) -->
@@ -87,9 +87,6 @@
     <string name="settings_constant_fps_description">Keep the frame rate steady in the dark: the camera raises ISO instead of slowing the shutter, so dark scenes record noisier instead of dropping frames</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
-    <!-- Debug overlay readout. Placeholders: measured fps, target fps, shutter, ISO, focal length in mm, resolution, codec, bitrate in Mbps -->
-    <string name="debug_overlay_info">FPS <xliff:g id="measured_fps" example="59">%1$s</xliff:g> of <xliff:g id="target_fps" example="60">%2$d</xliff:g> · Shutter <xliff:g id="shutter" example="1/120s">%3$s</xliff:g> · ISO <xliff:g id="iso" example="200">%4$s</xliff:g> · Focal <xliff:g id="focal_mm" example="5.1">%5$s</xliff:g> mm
-Resolution <xliff:g id="resolution" example="4K">%6$s</xliff:g> · Codec <xliff:g id="codec" example="AVC">%7$s</xliff:g> · Bitrate <xliff:g id="bitrate_mbps" example="48">%8$s</xliff:g> Mbps</string>
     <!-- Video frame rate in frames per second, e.g. "60 fps" -->
     <string name="video_frame_rate_fps"><xliff:g id="fps" example="60">%1$d</xliff:g> fps</string>
     <!-- Manual video bitrate value in megabits per second, e.g. "30 Mbps" -->

@@ -149,6 +149,7 @@ internal fun CameraSettingsColumn(
             cameraMode = cameraMode,
             onSelect = onSelectSetting,
             iconRotation = iconRotation,
+            modifier = Modifier.padding(bottom = 10.dp),
         )
     }
 }

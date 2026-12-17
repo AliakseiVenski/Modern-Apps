@@ -146,7 +146,7 @@ internal fun SettingsButtonRow(
             )
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(41.dp)
                     .clip(CircleShape)
                     .semantics { contentDescription = label }
                     .selectable(
@@ -158,11 +158,11 @@ internal fun SettingsButtonRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(31.dp)
                         .selectedPill(isActive, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    icon(Modifier.size(20.dp).rotate(iconRotation), if (isActive) Color.White else Color(0xFFBBBBBB))
+                    icon(Modifier.size(17.dp).rotate(iconRotation), if (isActive) Color.White else Color(0xFFBBBBBB))
                 }
             }
         }

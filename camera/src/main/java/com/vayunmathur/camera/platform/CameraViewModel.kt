@@ -424,6 +424,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** Lens focus distance (diopters) at the last frame whose autofocus had settled; null before one. */
     @Volatile internal var lastFocusedDistance: Float? = null
 
+    /** Lens focus distance (diopters) of the latest frame, settled or not; shown by the debug overlay. */
+    @Volatile internal var lastLensFocusDistance: Float? = null
+
     /** `elapsedRealtime` of the frame behind [lastFocusedDistance]. */
     @Volatile internal var lastFocusedAtMs = 0L
 
@@ -446,6 +449,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
             lastFrameMs = android.os.SystemClock.elapsedRealtime()
             frameRateMeter.onFrame(System.nanoTime())
             cameraEventLog.onResult(result)
+            result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)?.let { lastLensFocusDistance = it }
             // Only a settled focus counts: mid-scan the reported distance is a moving point.
             val afState = result.get(android.hardware.camera2.CaptureResult.CONTROL_AF_STATE)
             if (afState == android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED ||

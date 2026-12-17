@@ -61,9 +61,9 @@ fun CameraVideoSettings(
             }
         }
 
-        SettingsSection(title = stringResource(R.string.settings_constant_fps)) {
+        SettingsSection(title = stringResource(R.string.settings_constant_fps_description)) {
             SettingsSwitchRow(
-                title = stringResource(R.string.settings_constant_fps_description),
+                title = stringResource(R.string.settings_constant_fps),
                 checked = constantFps,
                 onCheckedChange = onConstantFpsChange,
             )
@@ -94,33 +94,32 @@ fun CameraVideoSettings(
                         )
                     }
                 }
-                Text(
-                    stringResource(R.string.settings_constant_fps_keys),
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp),
-                )
-                ConstantFpsVendorKeys.TUNABLE.forEach { (key, flippable) ->
-                    Text(key.substringAfterLast('.'), modifier = Modifier.padding(start = 16.dp, top = 8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        VendorKeyMode.entries.filter { flippable || it != VendorKeyMode.FLIPPED }.forEach { mode ->
-                            FilterChip(
-                                selected = mode == (vendorKeyModes[key] ?: VendorKeyMode.STOCK),
-                                onClick = { onVendorKeyModeChange(key, mode) },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            when (mode) {
-                                                VendorKeyMode.STOCK -> R.string.constant_fps_key_stock
-                                                VendorKeyMode.NOT_SENT -> R.string.constant_fps_key_not_sent
-                                                VendorKeyMode.FLIPPED -> R.string.constant_fps_key_flipped
-                                            }
-                                        )
+            }
+        }
+
+        SettingsSection(title = stringResource(R.string.settings_constant_fps_keys)) {
+            ConstantFpsVendorKeys.TUNABLE.forEach { (key, flippable) ->
+                Text(key.substringAfterLast('.'), modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    VendorKeyMode.entries.filter { flippable || it != VendorKeyMode.FLIPPED }.forEach { mode ->
+                        FilterChip(
+                            selected = mode == (vendorKeyModes[key] ?: VendorKeyMode.STOCK),
+                            onClick = { onVendorKeyModeChange(key, mode) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when (mode) {
+                                            VendorKeyMode.STOCK -> R.string.constant_fps_key_stock
+                                            VendorKeyMode.NOT_SENT -> R.string.constant_fps_key_not_sent
+                                            VendorKeyMode.FLIPPED -> R.string.constant_fps_key_flipped
+                                        }
                                     )
-                                },
-                            )
-                        }
+                                )
+                            },
+                        )
                     }
                 }
             }

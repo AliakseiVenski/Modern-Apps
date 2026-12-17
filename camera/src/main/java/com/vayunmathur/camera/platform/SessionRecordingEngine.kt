@@ -14,7 +14,7 @@ import java.util.concurrent.TimeUnit
  * [onSpent] runs once the take is finalized, when [core] (one take per core) can be released.
  */
 internal class SessionRecordingEngine(
-    private val core: Camera2RecordingCore,
+    val core: Camera2RecordingCore,
     private val session: Camera2Session,
     private val orientationDegrees: Int,
     private val audioEnabled: Boolean,

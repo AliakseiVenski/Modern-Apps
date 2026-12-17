@@ -501,7 +501,7 @@ class CharacteristicsFacade private constructor(
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.let { it.toInt() },
                     constantFpsVendorKeys = runCatching {
                         (chars.availableCaptureRequestKeys + chars.availableSessionKeys)
-                            .map { it.name }.filterTo(mutableSetOf()) { it in ConstantFpsVendorKeys.NAMES }
+                            .map { it.name }.filterTo(mutableSetOf()) { it in ConstantFpsVendorKeys.KEYS || it in ConstantFpsVendorKeys.OTHER_KEYS }
                     }.getOrDefault(emptySet()),
                     faceDetectModes =
                         get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.toList().orEmpty(),

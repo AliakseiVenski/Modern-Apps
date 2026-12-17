@@ -179,8 +179,11 @@ object Camera2Controls {
                 ?.let { android.util.Range(it, it) }
                 ?.takeIf { it in snapshot.aeTargetFpsRanges },
             constantFpsVendor = ConstantFpsVendorKeys.valuesFor(
-                state.constantFps, state.previewFps, snapshot, state.constantFpsStabilization,
-                state.constantFpsKeyModes,
+                constantFps = state.constantFps,
+                fps = state.previewFps,
+                snapshot = snapshot,
+                stabilization = state.constantFpsStabilization,
+                modes = state.constantFpsKeyModes,
             ),
             afLockDistance = state.afLockDistance,
             afTapScan = state.afTapScan,
