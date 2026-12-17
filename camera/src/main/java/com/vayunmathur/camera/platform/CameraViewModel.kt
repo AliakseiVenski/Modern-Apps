@@ -421,6 +421,12 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** Lens focus distance (diopters) at the last frame whose autofocus had settled; null before one. */
     @Volatile internal var lastFocusedDistance: Float? = null
 
+    /** `elapsedRealtime` of the frame behind [lastFocusedDistance]. */
+    @Volatile internal var lastFocusedAtMs = 0L
+
+    /** Bumped by every tap; a pending focus lock only applies if no newer tap came. */
+    internal var focusTapGeneration = 0
+
     internal val aeSnapshotCallback = object : android.hardware.camera2.CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(
             session: android.hardware.camera2.CameraCaptureSession,
@@ -438,8 +444,10 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
             if (afState == android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED ||
                 afState == android.hardware.camera2.CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
             ) {
-                result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)
-                    ?.let { lastFocusedDistance = it }
+                result.get(android.hardware.camera2.CaptureResult.LENS_FOCUS_DISTANCE)?.let {
+                    lastFocusedDistance = it
+                    lastFocusedAtMs = android.os.SystemClock.elapsedRealtime()
+                }
             }
         }
     }

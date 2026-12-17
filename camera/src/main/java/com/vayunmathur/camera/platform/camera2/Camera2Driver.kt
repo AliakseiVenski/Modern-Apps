@@ -245,7 +245,13 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
 ) {
     addTarget(target)
     set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-    set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+    val lockedFocus = params.afLockDistance
+    if (lockedFocus != null) {
+        set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_OFF)
+        set(CaptureRequest.LENS_FOCUS_DISTANCE, lockedFocus)
+    } else {
+        set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+    }
     if (params.manualExposureTimeNs != null || params.manualSensitivityIso != null) {
         set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
         params.manualExposureTimeNs?.let { set(CaptureRequest.SENSOR_EXPOSURE_TIME, it) }

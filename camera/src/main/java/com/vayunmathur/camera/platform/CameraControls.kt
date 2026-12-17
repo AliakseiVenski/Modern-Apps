@@ -1,5 +1,6 @@
 package com.vayunmathur.camera.platform
 
+import com.vayunmathur.camera.platform.camera2.Camera2Session
 import com.vayunmathur.library.log.Log
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
@@ -160,8 +161,32 @@ fun CameraViewModel.tapToFocusAt(xFraction: Float, yFraction: Float, locked: Boo
         mirrored = currentLensFacing() == com.vayunmathur.camera.domain.LensFacing.FRONT,
     )
     focusLockedMutable.value = locked
+    val generation = ++focusTapGeneration
+    if (locked) lockFocusOnceSettled(session, generation)
     return true
 }
+
+/**
+ * A locked tap first lets AF focus at the tapped point, then parks the lens at the distance of the
+ * first settled frame after it (waits up to [FOCUS_LOCK_WAIT_MS]; locks at the last known distance
+ * if AF never settles). AF stays off after that, so moving the camera cannot refocus.
+ */
+private fun CameraViewModel.lockFocusOnceSettled(session: Camera2Session, generation: Int) {
+    val tappedAt = android.os.SystemClock.elapsedRealtime()
+    viewModelScope.launch {
+        while (android.os.SystemClock.elapsedRealtime() - tappedAt < FOCUS_LOCK_WAIT_MS &&
+            lastFocusedAtMs < tappedAt + FOCUS_LOCK_SETTLE_AFTER_TAP_MS
+        ) {
+            delay(FOCUS_LOCK_POLL_MS)
+        }
+        if (generation != focusTapGeneration || !focusLockedMutable.value) return@launch
+        lastFocusedDistance?.let { session.lockFocusDistance(it) }
+    }
+}
+
+private const val FOCUS_LOCK_WAIT_MS = 3_000L
+private const val FOCUS_LOCK_SETTLE_AFTER_TAP_MS = 300L
+private const val FOCUS_LOCK_POLL_MS = 100L
 
 fun CameraViewModel.startFocusAndMeteringAt(xFraction: Float, yFraction: Float): Boolean {
     focusLockedMutable.value = false

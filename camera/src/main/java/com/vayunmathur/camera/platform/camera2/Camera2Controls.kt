@@ -40,6 +40,12 @@ data class Camera2ControlState(
     val constantFps: Boolean = false,
     /** Stabilization the constant-fps request asks for (only read while [constantFps]). */
     val constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
+    /**
+     * Focus locked at this lens distance (diopters): AF off, the lens parked there, until a new
+     * tap clears it. A tap's AF region alone keeps continuous AF running and refocuses as soon
+     * as the scene changes, so it is not a lock.
+     */
+    val afLockDistance: Float? = null,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()
@@ -76,6 +82,8 @@ data class ResolvedRequestParams(
     val aeTargetFpsRange: android.util.Range<Int>? = null,
     /** Vendor keys that keep the video frame rate constant (see [ConstantFpsVendorKeys]); null = none. */
     val constantFpsVendor: ConstantFpsVendorKeys.Values? = null,
+    /** Locked focus distance (diopters): AF off at this distance; null keeps continuous AF. */
+    val afLockDistance: Float? = null,
 )
 
 object Camera2Controls {
@@ -160,6 +168,7 @@ object Camera2Controls {
             constantFpsVendor = ConstantFpsVendorKeys.valuesFor(
                 state.constantFps, state.previewFps, snapshot, state.constantFpsStabilization,
             ),
+            afLockDistance = state.afLockDistance,
         )
     }
 
