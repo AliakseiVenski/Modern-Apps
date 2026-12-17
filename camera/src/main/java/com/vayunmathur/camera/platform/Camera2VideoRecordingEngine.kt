@@ -207,7 +207,8 @@ class Camera2VideoRecordingEngine(
             val exposure = result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)
             val iso = result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
             val physical = result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
-            if (fpsController.onResult(exposure, iso, physical)) {
+            val boost = result.get(android.hardware.camera2.CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST)
+            if (fpsController.onResult(exposure, iso, physical, boost)) {
                 onConstantFpsChanged(fpsController, "result exposure=$exposure iso=$iso physical=$physical")
             }
         }
@@ -320,8 +321,7 @@ class Camera2VideoRecordingEngine(
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val needMotion = nowMs - lastAnalysisAtMs >= VIDEO_MOTION_SAMPLE_INTERVAL_MS
             val wearTap = wearPreviewTapProvider()
-            val needLuma = constantFpsController != null &&
-                nowMs - lastLumaAtMs >= com.vayunmathur.camera.domain.ConstantFpsController.LUMA_SAMPLE_INTERVAL_MS
+            val needLuma = constantFpsController?.let { nowMs - lastLumaAtMs >= it.tuning.sampleIntervalMs } == true
             if (!needMotion && !needLuma && wearTap == null) {
                 runCatching { r.acquireLatestImage()?.close() }
                 return@setOnImageAvailableListener
@@ -539,6 +539,8 @@ class Camera2VideoRecordingEngine(
                 set(CaptureRequest.SENSOR_EXPOSURE_TIME, hold.exposureNs)
                 set(CaptureRequest.SENSOR_SENSITIVITY, hold.iso)
                 set(CaptureRequest.SENSOR_FRAME_DURATION, hold.frameDurationNs)
+                // AE's digital gain: dropped with AE off unless requested, which darkened the take-over.
+                hold.postRawBoost?.let { set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, it) }
             }
             // Zoom: same resolution as the preview (CONTROL_ZOOM_RATIO
             // when honoured, centred crop region otherwise). The ratio

@@ -6,7 +6,8 @@ import kotlin.math.roundToInt
 /**
  * The user-tunable knobs of [ConstantFpsController], in the units the
  * Settings sliders show. Every value is clamped to its range on construction
- * paths that read external data ([decode], [clamped]).
+ * paths that read external data ([decode], [clamped]). Speed and release
+ * delay are per second, so changing [samplesPerSecond] keeps their meaning.
  */
 data class ConstantFpsTuning(
     /** Consecutive over-long AE exposures before the controller takes over. */
@@ -22,14 +23,22 @@ data class ConstantFpsTuning(
     val releaseBrightnessFactor: Float = 1.5f,
     /** How long the light must stay bright before AE takes over again, in seconds. */
     val releaseDelaySeconds: Float = 1f,
+    /**
+     * Brightness measurements (and so possible ISO/shutter updates) per second. Higher
+     * reacts sooner but can overshoot: a change reaches the frames 2-3 frames later.
+     */
+    val samplesPerSecond: Int = 15,
 ) {
+    /** Minimum gap between luma samples the callers feed. */
+    val sampleIntervalMs: Long get() = 1000L / samplesPerSecond
+
     /** Largest exposure factor per luma sample. */
-    val maxStep: Double get() = 2.0.pow(evPerSecond / SAMPLES_PER_SECOND)
+    val maxStep: Double get() = 2.0.pow(evPerSecond.toDouble() / samplesPerSecond)
 
     val deadBand: Double get() = deadBandPercent / 100.0
 
     /** Luma samples the light must stay bright for before release. */
-    val exitSamples: Int get() = (releaseDelaySeconds * SAMPLES_PER_SECOND).roundToInt().coerceAtLeast(1)
+    val exitSamples: Int get() = (releaseDelaySeconds * samplesPerSecond).roundToInt().coerceAtLeast(1)
 
     fun clamped(): ConstantFpsTuning = ConstantFpsTuning(
         enterFrames = enterFrames.coerceIn(ENTER_FRAMES_RANGE),
@@ -37,11 +46,12 @@ data class ConstantFpsTuning(
         deadBandPercent = deadBandPercent.coerceIn(DEAD_BAND_PERCENT_RANGE),
         releaseBrightnessFactor = releaseBrightnessFactor.coerceIn(RELEASE_BRIGHTNESS_FACTOR_RANGE),
         releaseDelaySeconds = releaseDelaySeconds.coerceIn(RELEASE_DELAY_SECONDS_RANGE),
+        samplesPerSecond = samplesPerSecond.coerceIn(SAMPLES_PER_SECOND_RANGE),
     )
 
     /** Persisted form, read back by [decode]. */
     fun encode(): String =
-        "$enterFrames,$evPerSecond,$deadBandPercent,$releaseBrightnessFactor,$releaseDelaySeconds"
+        "$enterFrames,$evPerSecond,$deadBandPercent,$releaseBrightnessFactor,$releaseDelaySeconds,$samplesPerSecond"
 
     companion object {
         val DEFAULT = ConstantFpsTuning()
@@ -55,13 +65,16 @@ data class ConstantFpsTuning(
         val RELEASE_DELAY_SECONDS_RANGE = 0.2f..3f
         const val RELEASE_DELAY_SECONDS_STEP = 0.2f
 
-        /** Luma samples per second the callers feed (see [ConstantFpsController.LUMA_SAMPLE_INTERVAL_MS]). */
-        private val SAMPLES_PER_SECOND = 1000.0 / ConstantFpsController.LUMA_SAMPLE_INTERVAL_MS
+        /** Upper end is the analysis stream's own rate on the viewfinder (~30 fps). */
+        val SAMPLES_PER_SECOND_RANGE = 5..30
 
-        /** [encode]'s output back, clamped; [DEFAULT] for null or anything malformed. Never throws. */
+        /**
+         * [encode]'s output back, clamped; [DEFAULT] for null or anything malformed. Never
+         * throws. A 5-field value (saved before [samplesPerSecond] existed) keeps its knobs.
+         */
         fun decode(text: String?): ConstantFpsTuning {
             val parts = text?.split(',') ?: return DEFAULT
-            if (parts.size != 5) return DEFAULT
+            if (parts.size != 5 && parts.size != 6) return DEFAULT
             return ConstantFpsTuning(
                 enterFrames = parts[0].toIntOrNull() ?: return DEFAULT,
                 evPerSecond = parts[1].toFloatOrNull()?.takeIf { it.isFinite() } ?: return DEFAULT,
@@ -69,6 +82,8 @@ data class ConstantFpsTuning(
                 releaseBrightnessFactor =
                     parts[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: return DEFAULT,
                 releaseDelaySeconds = parts[4].toFloatOrNull()?.takeIf { it.isFinite() } ?: return DEFAULT,
+                samplesPerSecond = parts.getOrNull(5)?.let { it.toIntOrNull() ?: return DEFAULT }
+                    ?: DEFAULT.samplesPerSecond,
             ).clamped()
         }
     }

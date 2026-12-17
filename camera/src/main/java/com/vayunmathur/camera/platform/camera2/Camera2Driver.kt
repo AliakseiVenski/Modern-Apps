@@ -238,6 +238,7 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
         params.manualExposureTimeNs?.let { set(CaptureRequest.SENSOR_EXPOSURE_TIME, it) }
         params.manualSensitivityIso?.let { set(CaptureRequest.SENSOR_SENSITIVITY, it) }
         params.manualFrameDurationNs?.let { set(CaptureRequest.SENSOR_FRAME_DURATION, it) }
+        params.manualPostRawBoost?.let { set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, it) }
     } else {
         set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
     }
@@ -345,6 +346,7 @@ internal fun TotalCaptureResult.toRawStillMetadata(): RawStillMetadata = RawStil
         }
     }.getOrNull(),
     activePhysicalCameraId = get(CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID),
+    postRawSensitivityBoost = get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST),
 )
 
 /** Receives every preview capture result, so UI telemetry works outside recording. */

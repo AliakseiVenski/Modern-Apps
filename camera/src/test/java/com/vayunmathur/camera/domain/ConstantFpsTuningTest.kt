@@ -1,5 +1,6 @@
 package com.vayunmathur.camera.domain
 
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -23,9 +24,31 @@ class ConstantFpsTuningTest {
     fun encode_round_trips() {
         val tuning = ConstantFpsTuning(
             enterFrames = 5, evPerSecond = 1.5f, deadBandPercent = 7,
-            releaseBrightnessFactor = 2.3f, releaseDelaySeconds = 2.4f,
+            releaseBrightnessFactor = 2.3f, releaseDelaySeconds = 2.4f, samplesPerSecond = 24,
         )
         assertEquals(tuning, ConstantFpsTuning.decode(tuning.encode()))
+    }
+
+    @Test
+    fun a_value_saved_before_the_rate_existed_keeps_its_knobs() {
+        val tuning = ConstantFpsTuning.decode("5,1.5,7,2.3,2.4")
+        assertEquals(5, tuning.enterFrames)
+        assertEquals(2.3f, tuning.releaseBrightnessFactor)
+        assertEquals(ConstantFpsTuning.DEFAULT.samplesPerSecond, tuning.samplesPerSecond)
+    }
+
+    @Test
+    fun speed_and_delay_keep_their_per_second_meaning_at_any_rate() {
+        val fast = ConstantFpsTuning(samplesPerSecond = 30)
+        val slow = ConstantFpsTuning(samplesPerSecond = 5)
+        // 3 EV per second either way: 30 small steps or 5 big ones.
+        assertEquals(8.0, fast.maxStep.pow(30), 1e-6)
+        assertEquals(8.0, slow.maxStep.pow(5), 1e-6)
+        // 1 s of bright light either way.
+        assertEquals(30, fast.exitSamples)
+        assertEquals(5, slow.exitSamples)
+        assertEquals(33L, fast.sampleIntervalMs)
+        assertEquals(200L, slow.sampleIntervalMs)
     }
 
     @Test
@@ -39,7 +62,8 @@ class ConstantFpsTuningTest {
 
     @Test
     fun out_of_range_values_are_clamped() {
-        val tuning = ConstantFpsTuning.decode("0,99,0,100,-1")
+        val tuning = ConstantFpsTuning.decode("0,99,0,100,-1,500")
+        assertEquals(ConstantFpsTuning.SAMPLES_PER_SECOND_RANGE.last, tuning.samplesPerSecond)
         assertEquals(ConstantFpsTuning.ENTER_FRAMES_RANGE.first, tuning.enterFrames)
         assertEquals(ConstantFpsTuning.EV_PER_SECOND_RANGE.endInclusive, tuning.evPerSecond)
         assertEquals(ConstantFpsTuning.DEAD_BAND_PERCENT_RANGE.first, tuning.deadBandPercent)

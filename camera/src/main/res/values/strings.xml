@@ -76,6 +76,8 @@
     </plurals>
     <!-- Constant frame rate tuning slider: fastest brightness change while the app controls exposure, in EV (exposure value stops) per second -->
     <string name="constant_fps_speed">Adjust brightness by up to <xliff:g id="ev_per_second" example="3.0">%1$s</xliff:g> EV per second</string>
+    <!-- Constant frame rate tuning slider: how many times per second brightness is measured and ISO/shutter recalculated -->
+    <string name="constant_fps_samples_per_second">Recalculate brightness <xliff:g id="times" example="15">%1$d</xliff:g> times per second</string>
     <!-- Constant frame rate tuning slider: brightness errors smaller than this percentage are ignored -->
     <string name="constant_fps_dead_band">Ignore brightness changes under <xliff:g id="percent" example="4">%1$d</xliff:g>%%</string>
     <!-- Constant frame rate tuning slider: give exposure back to the camera's auto exposure once there is this many times more light than when the app took over (×, a multiplier) -->

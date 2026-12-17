@@ -28,12 +28,17 @@ import kotlin.math.roundToInt
  *   floor ISO stays at the floor and the shutter shortens instead (a fallback
  *   for sudden bright light before the exit below); above the ceiling the
  *   image just gets darker.
+ *   The hold also carries AE's last post-RAW digital gain
+ *   (`CONTROL_POST_RAW_SENSITIVITY_BOOST`): with AE off the HAL drops it, and
+ *   manual frames rendered ~35% darker than AE's at the same ISO and shutter.
  * - Exit: the take-over point is where AE started stretching the shutter: the
- *   ISO it used then, with a one-frame shutter. Once the exposure the loop
- *   needs is [ConstantFpsTuning.releaseBrightnessFactor] times below that for
- *   [ConstantFpsTuning.exitSamples] samples, the light is past the point
+ *   exposure it used then, scaled to a one-frame shutter. Once the exposure the
+ *   loop needs is [ConstantFpsTuning.releaseBrightnessFactor] times below that
+ *   for [ConstantFpsTuning.exitSamples] samples, the light is past the point
  *   where AE needs a long shutter, so AE takes over again and trades shutter
- *   and ISO as usual.
+ *   and ISO as usual. The point is re-measured in the loop's own units when it
+ *   first settles after entry (raised only), so a remaining gap between AE's
+ *   and manual rendering cannot push the release out of reach.
  * - A change of active physical camera (logical multi-camera zoom crossing a
  *   lens) returns to AE: ISO limits and luma of one sensor say nothing about
  *   another; a still-dark scene re-enters within [ConstantFpsTuning.enterFrames].
@@ -49,9 +54,15 @@ class ConstantFpsController(
     val tuning: ConstantFpsTuning = ConstantFpsTuning.DEFAULT,
 ) {
     /** Manual exposure to request while holding the frame rate. */
-    data class Hold(val exposureNs: Long, val frameDurationNs: Long, val iso: Int) {
-        /** Log form, e.g. `hold iso=71 shutter=1/120`. */
-        fun describe(): String = "hold iso=$iso shutter=1/${1_000_000_000L / exposureNs}"
+    data class Hold(
+        val exposureNs: Long,
+        val frameDurationNs: Long,
+        val iso: Int,
+        /** AE's `CONTROL_POST_RAW_SENSITIVITY_BOOST` at entry (100 = none); null when not reported. */
+        val postRawBoost: Int? = null,
+    ) {
+        /** Log form, e.g. `hold iso=71 shutter=1/120 boost=100`. */
+        fun describe(): String = "hold iso=$iso shutter=1/${1_000_000_000L / exposureNs} boost=$postRawBoost"
     }
 
     val frameDurationNs: Long = NANOS_PER_SECOND / fps
@@ -68,9 +79,15 @@ class ConstantFpsController(
     /** ISO * exposure (ns) the loop currently aims for; meaningful while holding. */
     private var product = 0.0
 
-    /** Exposure product under which AE takes over again; set at entry. */
+    /** Exposure product under which AE takes over again; set at entry, raised at the first settle. */
     private var releaseProduct = 0.0
+
+    /** One frame / AE's stretched shutter at entry: maps a product at that shutter to a one-frame one. */
+    private var entryStretch = 1.0
+    private var settledOnce = false
     private var brightSamples = 0
+    private var aeBoost: Int? = null
+    private var holdBoost: Int? = null
 
     private val tolerance: Long get() = frameDurationNs / 20
 
@@ -78,7 +95,12 @@ class ConstantFpsController(
      * Feeds one capture result. Returns true when [hold] changed, i.e. the
      * repeating request must be rebuilt.
      */
-    fun onResult(exposureNs: Long?, iso: Int?, activePhysicalId: String?): Boolean {
+    fun onResult(
+        exposureNs: Long?,
+        iso: Int?,
+        activePhysicalId: String?,
+        postRawBoost: Int? = null,
+    ): Boolean {
         var changed = false
         if (activePhysicalId != null && activePhysicalId != this.activePhysicalId) {
             val switched = this.activePhysicalId != null
@@ -86,6 +108,7 @@ class ConstantFpsController(
             if (switched) changed = reset()
         }
         if (hold != null || exposureNs == null || iso == null) return changed
+        if (postRawBoost != null) aeBoost = postRawBoost
         longFrames = if (exposureNs > frameDurationNs + tolerance) longFrames + 1 else 0
         if (longFrames >= tuning.enterFrames && enter(exposureNs, iso)) changed = true
         return changed
@@ -102,7 +125,12 @@ class ConstantFpsController(
         }
         val range = isoRangeFor(activePhysicalId) ?: return false
         val ratio = targetLuma / max(luma, 1.0)
-        val step = if (abs(ratio - 1.0) < tuning.deadBand) {
+        val settled = abs(ratio - 1.0) < tuning.deadBand
+        if (settled && !settledOnce) {
+            settledOnce = true
+            releaseProduct = max(releaseProduct, product * entryStretch / tuning.releaseBrightnessFactor)
+        }
+        val step = if (settled) {
             1.0
         } else {
             ratio.pow(STEP_EXPONENT).coerceIn(1.0 / tuning.maxStep, tuning.maxStep)
@@ -127,7 +155,10 @@ class ConstantFpsController(
         val luma = aeLuma ?: return false
         val range = isoRangeFor(activePhysicalId) ?: return false
         product = (iso.toDouble() * exposureNs).coerceIn(minProduct(range), maxProduct(range))
+        entryStretch = frameDurationNs.toDouble() / exposureNs
         releaseProduct = iso.toDouble() * frameDurationNs / tuning.releaseBrightnessFactor
+        settledOnce = false
+        holdBoost = aeBoost
         hold = holdFor(product, range)
         targetLuma = luma
         longFrames = 0
@@ -144,7 +175,7 @@ class ConstantFpsController(
         } else {
             (product / iso).toLong().coerceIn(MIN_EXPOSURE_NS, frameDurationNs)
         }
-        return Hold(exposureNs, frameDurationNs, iso.roundToInt())
+        return Hold(exposureNs, frameDurationNs, iso.roundToInt(), holdBoost)
     }
 
     private fun minProduct(range: IntRange): Double = range.first.toDouble() * MIN_EXPOSURE_NS
@@ -159,6 +190,7 @@ class ConstantFpsController(
         longFrames = 0
         brightSamples = 0
         aeLuma = null
+        aeBoost = null
         return wasHolding
     }
 
@@ -168,16 +200,13 @@ class ConstantFpsController(
         /** Shortest shutter the loop requests (1/10000 s); exit comes long before a scene needs less. */
         const val MIN_EXPOSURE_NS = 100_000L
 
-        /** Minimum gap between luma samples fed by the callers. */
-        const val LUMA_SAMPLE_INTERVAL_MS = 66L
-
         /** Weight of a new luma sample in the AE-phase average. */
         const val LUMA_SMOOTHING = 0.2
 
         /**
          * Product step = ratio^exponent. Luma follows roughly exposure^0.45, so 0.6
          * closes about a quarter of the error per sample: settles in ~0.3 s
-         * at 15 Hz without ringing through the 1-2 sample pipeline delay.
+         * at the default 15 samples/s without ringing through the 1-2 sample pipeline delay.
          */
         const val STEP_EXPONENT = 0.6
 

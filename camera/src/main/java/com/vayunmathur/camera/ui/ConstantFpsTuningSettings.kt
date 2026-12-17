@@ -44,6 +44,13 @@ fun ConstantFpsTuningSettings(
             onChange = { onTuningChange(tuning.copy(evPerSecond = it)) },
         )
         TuningSlider(
+            label = stringResource(R.string.constant_fps_samples_per_second, tuning.samplesPerSecond),
+            value = tuning.samplesPerSecond.toFloat(),
+            range = ConstantFpsTuning.SAMPLES_PER_SECOND_RANGE.let { it.first.toFloat()..it.last.toFloat() },
+            step = 1f,
+            onChange = { onTuningChange(tuning.copy(samplesPerSecond = it.roundToInt())) },
+        )
+        TuningSlider(
             label = stringResource(R.string.constant_fps_dead_band, tuning.deadBandPercent),
             value = tuning.deadBandPercent.toFloat(),
             range = ConstantFpsTuning.DEAD_BAND_PERCENT_RANGE.let { it.first.toFloat()..it.last.toFloat() },

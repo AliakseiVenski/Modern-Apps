@@ -182,6 +182,26 @@ class ConstantFpsControllerTest {
     }
 
     @Test
+    fun the_hold_carries_aes_digital_gain() {
+        val controller = controller()
+        controller.lumas(5, 60.0)
+        repeat(ConstantFpsTuning.DEFAULT.enterFrames) { controller.onResult(long, 400, "2", postRawBoost = 180) }
+        assertEquals(180, assertNotNull(controller.hold).postRawBoost)
+    }
+
+    @Test
+    fun release_is_measured_after_the_loop_corrects_a_darker_manual_rendering() {
+        // Manual frames 1.5x darker than AE's at the same ISO/shutter (no digital gain): the loop
+        // settles at 1.5x the entry exposure, and a window 3x brighter still hands back to AE.
+        val controller = held(iso = 323, luma = 60.0)
+        val darkerEntry = 323.0 * long * 1.5
+        controller.scene(100, 1.0, darkerEntry)
+        assertNotNull(controller.hold)
+        assertTrue(controller.scene(200, 3.0, darkerEntry))
+        assertNull(controller.hold)
+    }
+
+    @Test
     fun a_much_brighter_scene_returns_to_ae() {
         val controller = held(iso = 323, luma = 60.0)
         assertTrue(controller.scene(200, 50.0, 323.0 * long))

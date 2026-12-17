@@ -303,7 +303,10 @@ class Camera2Session(
         val controller = constantFpsController ?: return
         // Manual exposure turns AE off: its long shutter is the user's choice, not an AE stretch.
         if (controls.exposureTimeNs != null || controls.sensitivityIso != null) return
-        if (controller.onResult(raw.exposureTimeNs, raw.iso, raw.activePhysicalCameraId)) {
+        val changed = controller.onResult(
+            raw.exposureTimeNs, raw.iso, raw.activePhysicalCameraId, raw.postRawSensitivityBoost,
+        )
+        if (changed) {
             logConstantFps(
                 controller,
                 "result exposure=${raw.exposureTimeNs} iso=${raw.iso} physical=${raw.activePhysicalCameraId}",
@@ -332,14 +335,14 @@ class Camera2Session(
     private var lastLumaAtMs = 0L
 
     /**
-     * Analysis-thread tap: while the controller is on, samples the frame's mean luma at ~15 Hz
-     * and hands it to the executor. A session without an analysis output never feeds it, so the
-     * controller then never leaves AE.
+     * Analysis-thread tap: while the controller is on, samples the frame's mean luma at the
+     * tuned rate and hands it to the executor. A session without an analysis output never feeds
+     * it, so the controller then never leaves AE.
      */
     internal fun constantFpsLumaTap(frame: AnalysisFrame) {
-        if (constantFpsController == null) return
+        val controller = constantFpsController ?: return
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastLumaAtMs < com.vayunmathur.camera.domain.ConstantFpsController.LUMA_SAMPLE_INTERVAL_MS) return
+        if (now - lastLumaAtMs < controller.tuning.sampleIntervalMs) return
         lastLumaAtMs = now
         val luma = com.vayunmathur.camera.domain.LumaPlaneMath.grid(frame.yPlane)?.first?.average() ?: return
         try {
@@ -740,6 +743,7 @@ class Camera2Session(
                 manualExposureTimeNs = hold.exposureNs,
                 manualSensitivityIso = hold.iso,
                 manualFrameDurationNs = hold.frameDurationNs,
+                manualPostRawBoost = hold.postRawBoost,
             )
         }
         val targets = listOfNotNull(

@@ -75,6 +75,8 @@ data class ResolvedRequestParams(
      * fps range is ignored, so the frame time has to be requested; null leaves the HAL default.
      */
     val manualFrameDurationNs: Long? = null,
+    /** `CONTROL_POST_RAW_SENSITIVITY_BOOST` for a manual exposure (AE off); null leaves the HAL default. */
+    val manualPostRawBoost: Int? = null,
 )
 
 object Camera2Controls {
