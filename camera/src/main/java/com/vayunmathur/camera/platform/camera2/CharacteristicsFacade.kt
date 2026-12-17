@@ -181,13 +181,16 @@ data class LensCharacteristicsSnapshot(
     /** `SENSOR_REFERENCE_ILLUMINANT1/2` (`CameraMetadata` illuminant codes). */
     val rawReferenceIlluminant1: Int? = null,
     val rawReferenceIlluminant2: Int? = null,
-    /** `CONTROL_AE_AVAILABLE_PRIORITY_MODES` (API 36+, `CONTROL_AE_PRIORITY_MODE_*`); empty when unread. */
-    val aePriorityModes: List<Int> = emptyList(),
+    /**
+     * `SENSOR_INFO_SENSITIVITY_RANGE` of each physical sub-camera of a logical camera, by id.
+     * A logical multi-camera streams from one sensor at a time and the sensors' ISO ceilings
+     * differ (ultrawide/tele are lower than the main one); manual ISO has to fit the active one.
+     */
+    val physicalSensitivityRanges: Map<String, Range<Int>> = emptyMap(),
 ) {
-    /** True when AE can hold a fixed exposure time and adjust only ISO (Android 16 hybrid AE). */
-    val supportsExposureTimePriority: Boolean
-        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
-            CameraMetadata.CONTROL_AE_PRIORITY_MODE_SENSOR_EXPOSURE_TIME_PRIORITY in aePriorityModes
+    /** ISO range of [physicalId] (the logical camera's when null or unknown); null when unread. */
+    fun isoRangeFor(physicalId: String?): IntRange? =
+        (physicalId?.let { physicalSensitivityRanges[it] } ?: sensitivityRange)?.let { it.lower..it.upper }
 
     val lensFacing: LensFacing? = when (lensFacingRaw) {
         CameraMetadata.LENS_FACING_BACK -> LensFacing.BACK
@@ -337,7 +340,7 @@ class CharacteristicsFacade private constructor(
             rawForwardMatrix2: List<Float> = emptyList(),
             rawReferenceIlluminant1: Int? = null,
             rawReferenceIlluminant2: Int? = null,
-            aePriorityModes: List<Int> = emptyList(),
+            physicalSensitivityRanges: Map<String, Range<Int>> = emptyMap(),
         ): CharacteristicsFacade = fromSnapshot(
             LensCharacteristicsSnapshot(
                 cameraId = cameraId,
@@ -380,19 +383,9 @@ class CharacteristicsFacade private constructor(
                 rawForwardMatrix2 = rawForwardMatrix2,
                 rawReferenceIlluminant1 = rawReferenceIlluminant1,
                 rawReferenceIlluminant2 = rawReferenceIlluminant2,
-                aePriorityModes = aePriorityModes,
+                physicalSensitivityRanges = physicalSensitivityRanges,
             ),
         )
-
-        /** `CONTROL_AE_AVAILABLE_PRIORITY_MODES` of [chars]; empty before Android 16 or when unread. */
-        fun aePriorityModesOf(chars: CameraCharacteristics): List<Int> =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-                runCatching {
-                    chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_PRIORITY_MODES)?.toList()
-                }.getOrNull().orEmpty()
-            } else {
-                emptyList()
-            }
 
         /** Reads every field from [chars] exactly once. Never throws on a missing key. */
         fun fromCharacteristics(
@@ -400,6 +393,7 @@ class CharacteristicsFacade private constructor(
             chars: CameraCharacteristics,
             availableExtensionModes: List<Int> = emptyList(),
             extensionSupport: Map<Int, ExtensionModeSupport> = emptyMap(),
+            physicalSensitivityRanges: Map<String, Range<Int>> = emptyMap(),
         ): CharacteristicsFacade {
             fun <T> get(key: CameraCharacteristics.Key<T>): T? =
                 runCatching { chars.get(key) }.getOrNull()
@@ -507,7 +501,7 @@ class CharacteristicsFacade private constructor(
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT1)?.let { it.toInt() },
                     rawReferenceIlluminant2 =
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.let { it.toInt() },
-                    aePriorityModes = aePriorityModesOf(chars),
+                    physicalSensitivityRanges = physicalSensitivityRanges,
                 ),
             )
         }
@@ -563,15 +557,21 @@ class CharacteristicsFacade private constructor(
                     extensionProbeFailed = true
                 }
             }
-            val facade = fromCharacteristics(cameraId, chars, extensions, support)
+            val physicalIso = runCatching { chars.physicalCameraIds }.getOrDefault(emptySet())
+                .mapNotNull { id ->
+                    runCatching {
+                        characteristics(manager, id).get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+                    }.getOrNull()?.let { id to it }
+                }.toMap()
+            val facade = fromCharacteristics(cameraId, chars, extensions, support, physicalIso)
             // A failed extension probe may be transient (service still binding): retry next time.
             if (!extensionProbeFailed) facadeCache[cameraId] = facade
             com.vayunmathur.library.log.Log.status(
                 "CameraInitTiming",
                 "facade id=$cameraId built in ${android.os.SystemClock.elapsedRealtime() - start}ms " +
                     "extensions=${extensions.size} cached=${!extensionProbeFailed} " +
-                    "aePriorityModes=${facade.snapshot.aePriorityModes} " +
-                    "iso=${facade.snapshot.sensitivityRange} fpsRanges=${facade.snapshot.aeTargetFpsRanges}",
+                    "iso=${facade.snapshot.sensitivityRange} physicalIso=$physicalIso " +
+                    "fpsRanges=${facade.snapshot.aeTargetFpsRanges}",
             )
             return facade
         }

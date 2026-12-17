@@ -16,7 +16,6 @@ import android.view.Surface
 import com.vayunmathur.camera.domain.LiveBitrateController
 import com.vayunmathur.camera.domain.SceneMotion
 import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
-import com.vayunmathur.camera.platform.camera2.applyExposureTimePriority
 import com.vayunmathur.camera.platform.camera2.toRect
 import com.vayunmathur.library.log.Log
 import java.io.File
@@ -74,9 +73,9 @@ data class CustomRecordingConfig(
     val zoomRatio: Float = 1f,
     /**
      * Hold [captureFps] in the dark: the shutter never exceeds one frame
-     * (see [com.vayunmathur.camera.domain.ConstantFpsController]). Needs
-     * exposure-time-priority AE on the lens; without it only the fixed fps
-     * range is requested.
+     * (see [com.vayunmathur.camera.domain.ConstantFpsController]): when the
+     * HAL's AE stretches it, the engine takes over with manual exposure at
+     * 1/fps and steers ISO from the analysis frames' luma.
      */
     val constantFps: Boolean = false,
 )
@@ -165,10 +164,35 @@ class Camera2VideoRecordingEngine(
     /** Live zoom ratio for the recording request; starts at the config's record-press ratio. */
     @Volatile private var currentZoomRatio: Float = config.zoomRatio
 
-    /** Constant-frame-rate controller; built at configure, touched only on the camera thread. */
+    /**
+     * Constant-frame-rate controller; built at configure. Results and analysis
+     * frames both arrive on [cameraHandler]'s thread, which is the only one that touches it.
+     */
     private var constantFpsController: com.vayunmathur.camera.domain.ConstantFpsController? = null
+    private var lastLumaAtMs = 0L
+    private var loggedHolding = false
+    private var lastHoldLogMs = 0L
 
-    /** Forwards results to [resultCallback] and lets [constantFpsController] re-issue on a mode change. */
+    /**
+     * Re-issues the request after the controller changed its hold; logs every
+     * enter/exit and ISO steps at most once a second.
+     */
+    private fun onConstantFpsChanged(controller: com.vayunmathur.camera.domain.ConstantFpsController, cause: String) {
+        val holding = controller.hold != null
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (holding != loggedHolding || now - lastHoldLogMs >= 1_000L) {
+            loggedHolding = holding
+            lastHoldLogMs = now
+            Log.status("ConstantFps", "recording ${controller.hold?.let { "hold iso=${it.iso}" } ?: "AE"} ($cause)")
+        }
+        try {
+            issueRecordingRequest()
+        } catch (e: IllegalStateException) {
+            onError(e)
+        }
+    }
+
+    /** Forwards results to [resultCallback] and lets [constantFpsController] re-issue on a change. */
     private val recordingResultCallback = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(
             session: CameraCaptureSession,
@@ -180,16 +204,8 @@ class Camera2VideoRecordingEngine(
             val exposure = result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)
             val iso = result.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY)
             val physical = result.get(android.hardware.camera2.CaptureResult.LOGICAL_MULTI_CAMERA_ACTIVE_PHYSICAL_ID)
-            if (!fpsController.onResult(exposure, iso, physical)) return
-            Log.status(
-                "ConstantFps",
-                "recording ${if (fpsController.priorityExposureNs != null) "hold shutter" else "plain AE"} " +
-                    "exposure=$exposure iso=$iso physical=$physical",
-            )
-            try {
-                issueRecordingRequest()
-            } catch (e: IllegalStateException) {
-                onError(e)
+            if (fpsController.onResult(exposure, iso, physical)) {
+                onConstantFpsChanged(fpsController, "result exposure=$exposure iso=$iso physical=$physical")
             }
         }
     }
@@ -301,7 +317,9 @@ class Camera2VideoRecordingEngine(
             val nowMs = android.os.SystemClock.elapsedRealtime()
             val needMotion = nowMs - lastAnalysisAtMs >= VIDEO_MOTION_SAMPLE_INTERVAL_MS
             val wearTap = wearPreviewTapProvider()
-            if (!needMotion && wearTap == null) {
+            val needLuma = constantFpsController != null &&
+                nowMs - lastLumaAtMs >= com.vayunmathur.camera.domain.ConstantFpsController.LUMA_SAMPLE_INTERVAL_MS
+            if (!needMotion && !needLuma && wearTap == null) {
                 runCatching { r.acquireLatestImage()?.close() }
                 return@setOnImageAvailableListener
             }
@@ -311,6 +329,17 @@ class Camera2VideoRecordingEngine(
                 null
             } ?: return@setOnImageAvailableListener
             try {
+                if (needLuma) {
+                    lastLumaAtMs = nowMs
+                    val plane = image.planes.firstOrNull()
+                    val luma = plane?.let {
+                        sampleYPlaneGrid(it.buffer, it.rowStride, it.pixelStride, image.width, image.height)
+                    }?.first?.average()
+                    val fpsController = constantFpsController
+                    if (luma != null && fpsController != null && fpsController.onLuma(luma)) {
+                        onConstantFpsChanged(fpsController, "luma=${"%.1f".format(luma)}")
+                    }
+                }
                 if (needMotion) {
                     lastAnalysisAtMs = nowMs
                     val plane = image.planes.firstOrNull()
@@ -396,18 +425,19 @@ class Camera2VideoRecordingEngine(
                             }
                             captureSession = session
                             recordingDevice = device
-                            constantFpsController = if (
-                                config.constantFps && lensSnapshot?.supportsExposureTimePriority == true
-                            ) {
-                                com.vayunmathur.camera.domain.ConstantFpsController(config.captureFps)
+                            val snapshot = lensSnapshot
+                            constantFpsController = if (config.constantFps && snapshot != null) {
+                                com.vayunmathur.camera.domain.ConstantFpsController(
+                                    config.captureFps, snapshot::isoRangeFor,
+                                )
                             } else {
                                 null
                             }
                             Log.status(
                                 "ConstantFps",
-                                "recording requested=${config.constantFps} fps=${config.captureFps} " +
-                                    "controller=${constantFpsController != null} sdk=${android.os.Build.VERSION.SDK_INT} " +
-                                    "aePriorityModes=${lensSnapshot?.aePriorityModes}",
+                                "recording constantFps=${config.constantFps} fps=${config.captureFps} " +
+                                    "controller=${constantFpsController != null} iso=${snapshot?.sensitivityRange} " +
+                                    "physicalIso=${snapshot?.physicalSensitivityRanges}",
                             )
                             repeatingSurfaces =
                                 com.vayunmathur.camera.platform.camera2.RecordingSessionTargets
@@ -498,7 +528,14 @@ class Camera2VideoRecordingEngine(
                 CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,
                 android.util.Range(config.captureFps, config.captureFps)
             )
-            constantFpsController?.priorityExposureNs?.let { applyExposureTimePriority(it) }
+            // Constant frame rate: while the controller holds, manual exposure replaces AE.
+            // The fps range is ignored with AE off, so the frame time is requested too.
+            constantFpsController?.hold?.let { hold ->
+                set(CaptureRequest.CONTROL_AE_MODE, android.hardware.camera2.CameraMetadata.CONTROL_AE_MODE_OFF)
+                set(CaptureRequest.SENSOR_EXPOSURE_TIME, hold.exposureNs)
+                set(CaptureRequest.SENSOR_SENSITIVITY, hold.iso)
+                set(CaptureRequest.SENSOR_FRAME_DURATION, hold.frameDurationNs)
+            }
             // Zoom: same resolution as the preview (CONTROL_ZOOM_RATIO
             // when honoured, centred crop region otherwise). The ratio
             // key is API 30+ and minSdk is 31, so it is set directly.

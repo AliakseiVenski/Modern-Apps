@@ -103,7 +103,11 @@ internal fun Camera2Session.configureSession(opened: DeviceHandle, gen: Long, re
         runCatching {
             driver.createAnalysisOutput(
                 selectedAnalysisSize,
-                consumer,
+                // Constant frame rate reads each frame's luma before the mode's own sink does.
+                AnalysisConsumer { frame ->
+                    constantFpsLumaTap(frame)
+                    consumer.onFrame(frame)
+                },
                 AnalysisFrameMetadata(
                     sensorOrientationDegrees = snapshot.sensorOrientationDegrees,
                     lensFacing = snapshot.lensFacing,
