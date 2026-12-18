@@ -160,7 +160,10 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
                 controls.constantFps, controls.previewFps, snapshot, controls.constantFpsStabilization,
                 controls.constantFpsKeyModes,
             )
-            if (vendor != null) {
+            val stabilization = controls.previewFps?.let {
+                controls.constantFpsStabilization.requestFor(snapshot, controls.constantFpsKeyModes)
+            }?.takeIf { it.isNotEmpty }
+            if (vendor != null || stabilization != null) {
                 // Session keys are read only at configure; the repeating request repeats them.
                 val template = if (recordingSurface != null) {
                     android.hardware.camera2.CameraDevice.TEMPLATE_RECORD
@@ -168,7 +171,8 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
                     android.hardware.camera2.CameraDevice.TEMPLATE_PREVIEW
                 }
                 opened.createCaptureSession(configuredSurfaces(), callback, template) {
-                    with(ConstantFpsVendorKeys) { applyConstantFps(vendor) }
+                    vendor?.let { with(ConstantFpsVendorKeys) { applyConstantFps(it) } }
+                    stabilization?.applyTo(this)
                 }
             } else {
                 opened.createCaptureSession(configuredSurfaces(), callback)

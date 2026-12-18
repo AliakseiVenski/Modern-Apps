@@ -22,6 +22,7 @@ import com.vayunmathur.library.ui.IconArrowDropDown
 import com.vayunmathur.library.ui.IconCheck
 import com.vayunmathur.library.ui.OutlinedButton
 import com.vayunmathur.library.ui.SelectableDropdownMenuItem
+import com.vayunmathur.library.ui.SettingsDivider
 import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Text
@@ -44,21 +45,21 @@ fun CameraPostProcessingSettings(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        SettingsSection(title = stringResource(R.string.settings_noise_reduction)) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_noise_reduction_description),
-                checked = noiseReductionEnabled,
-                onCheckedChange = onNoiseReductionChange,
-            )
-        }
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_noise_reduction),
+            supportingText = stringResource(R.string.settings_noise_reduction_description),
+            checked = noiseReductionEnabled,
+            onCheckedChange = onNoiseReductionChange,
+        )
+        SettingsDivider()
 
-        SettingsSection(title = stringResource(R.string.settings_edge_sharpening)) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_edge_sharpening_description),
-                checked = edgeSharpeningEnabled,
-                onCheckedChange = onEdgeSharpeningChange,
-            )
-        }
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_edge_sharpening),
+            supportingText = stringResource(R.string.settings_edge_sharpening_description),
+            checked = edgeSharpeningEnabled,
+            onCheckedChange = onEdgeSharpeningChange,
+        )
+        SettingsDivider()
 
         SettingsSection(title = stringResource(R.string.settings_motion_photo)) {
             // Built from [OutlinedButton] + [DropdownMenu] like the codec/audio pickers

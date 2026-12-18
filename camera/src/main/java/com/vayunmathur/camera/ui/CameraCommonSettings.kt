@@ -1,0 +1,42 @@
+package com.vayunmathur.camera.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.vayunmathur.camera.R
+import com.vayunmathur.camera.data.SaveTarget
+import com.vayunmathur.library.ui.SettingsDivider
+import com.vayunmathur.library.ui.SettingsSwitchRow
+
+/** The "Common" group: where files are saved plus the options that apply to every mode. */
+@Composable
+internal fun CameraCommonSettings(
+    saveTarget: SaveTarget,
+    onChooseFolder: () -> Unit,
+    onResetSaveLocation: () -> Unit,
+    mirrorFront: Boolean,
+    onMirrorFrontChange: (Boolean) -> Unit,
+    locationEnabled: Boolean,
+    onLocationEnabledChange: (Boolean) -> Unit,
+) {
+    SettingsGroup(title = stringResource(R.string.settings_group_common)) {
+        SaveLocationSection(
+            saveTarget = saveTarget,
+            onChooseFolder = onChooseFolder,
+            onReset = onResetSaveLocation,
+        )
+        SettingsDivider()
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_mirror_front),
+            supportingText = stringResource(R.string.settings_mirror_front_description),
+            checked = mirrorFront,
+            onCheckedChange = onMirrorFrontChange,
+        )
+        SettingsDivider()
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_location),
+            supportingText = stringResource(R.string.settings_location_description),
+            checked = locationEnabled,
+            onCheckedChange = onLocationEnabledChange,
+        )
+    }
+}

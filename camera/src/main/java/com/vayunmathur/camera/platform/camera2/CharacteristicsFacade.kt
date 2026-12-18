@@ -182,7 +182,7 @@ data class LensCharacteristicsSnapshot(
     val rawReferenceIlluminant1: Int? = null,
     val rawReferenceIlluminant2: Int? = null,
     /**
-     * Which of [ConstantFpsVendorKeys.NAMES] this lens lists as request or session keys
+     * Which of [ConstantFpsVendorKeys.ALL] this lens lists as request or session keys
      * (empty on non-Qualcomm/Motorola HALs): the constant-frame-rate vendor keys it accepts.
      */
     val constantFpsVendorKeys: Set<String> = emptySet(),
@@ -501,7 +501,7 @@ class CharacteristicsFacade private constructor(
                         get(CameraCharacteristics.SENSOR_REFERENCE_ILLUMINANT2)?.let { it.toInt() },
                     constantFpsVendorKeys = runCatching {
                         (chars.availableCaptureRequestKeys + chars.availableSessionKeys)
-                            .map { it.name }.filterTo(mutableSetOf()) { it in ConstantFpsVendorKeys.KEYS || it in ConstantFpsVendorKeys.OTHER_KEYS }
+                            .map { it.name }.filterTo(mutableSetOf()) { it in ConstantFpsVendorKeys.ALL }
                     }.getOrDefault(emptySet()),
                     faceDetectModes =
                         get(CameraCharacteristics.STATISTICS_INFO_AVAILABLE_FACE_DETECT_MODES)?.toList().orEmpty(),

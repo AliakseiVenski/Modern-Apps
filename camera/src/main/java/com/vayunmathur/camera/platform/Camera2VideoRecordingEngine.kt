@@ -16,6 +16,7 @@ import android.view.Surface
 import com.vayunmathur.camera.domain.LiveBitrateController
 import com.vayunmathur.camera.domain.SceneMotion
 import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys.applyConstantFps
+import com.vayunmathur.camera.platform.camera2.requestFor
 import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
 import com.vayunmathur.camera.platform.camera2.toRect
 import com.vayunmathur.library.log.Log
@@ -442,8 +443,11 @@ class Camera2VideoRecordingEngine(
                             onError(IllegalStateException("Custom recorder capture session failed to configure"))
                         }
                     }
-                    if (vendor != null) {
-                        // The constant-fps vendor keys are session keys: read only at configure.
+                    val stabilization = lensSnapshot?.let {
+                        config.constantFpsStabilization.requestFor(it, config.constantFpsKeyModes)
+                    }?.takeIf { it.isNotEmpty }
+                    if (vendor != null || stabilization != null) {
+                        // The vendor keys are session keys: read only at configure.
                         val handler = cameraHandler ?: throw IllegalStateException("camera thread gone")
                         val sessionConfig = android.hardware.camera2.params.SessionConfiguration(
                             android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR,
@@ -453,7 +457,10 @@ class Camera2VideoRecordingEngine(
                         )
                         runCatching {
                             device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
-                                .apply { applyConstantFps(vendor) }.build()
+                                .apply {
+                                    vendor?.let { applyConstantFps(it) }
+                                    stabilization?.applyTo(this)
+                                }.build()
                         }.getOrNull()?.let { sessionConfig.sessionParameters = it }
                         device.createCaptureSession(sessionConfig)
                     } else {
@@ -548,6 +555,9 @@ class Camera2VideoRecordingEngine(
                 android.util.Range(config.captureFps, config.captureFps)
             )
             constantFpsVendor?.let { applyConstantFps(it) }
+            lensSnapshot?.let {
+                config.constantFpsStabilization.requestFor(it, config.constantFpsKeyModes).applyTo(this)
+            }
             lensSnapshot?.let { snapshot ->
                 set(
                     CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,

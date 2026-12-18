@@ -149,7 +149,7 @@ internal fun Camera2Preview(
         val tuning = constantFpsStabilization to constantFpsKeyModes
         val changed = appliedTuning.let { it != null && it != tuning }
         appliedTuning = tuning
-        if (changed && constantFps) sessionHolder.reopen()
+        if (changed && previewFps != null) sessionHolder.reopen()
     }
     LaunchedEffect(session, flashSetting) {
         session?.setFlashSetting(flashSetting)

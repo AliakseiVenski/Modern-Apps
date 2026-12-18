@@ -55,7 +55,7 @@ private fun CameraViewModel.loadCaptureSettings() {
     }
     val storedCodec = ds.getString("camera_audio_codec")?.let { runCatching { AudioCodec.valueOf(it) }.getOrNull() }
     audioRecordingMutable.value = AudioRecordingSettings(
-        storedCodec ?: AudioCodec.OPUS,
+        storedCodec ?: AudioCodec.AAC,
         ds.getString("camera_audio_stereo")?.toBoolean() ?: false,
     )
     ds.getString("camera_video_resolution")?.let {

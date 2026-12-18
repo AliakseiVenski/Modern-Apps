@@ -88,6 +88,8 @@ data class ResolvedRequestParams(
     val aeTargetFpsRange: android.util.Range<Int>? = null,
     /** Vendor keys that keep the video frame rate constant (see [ConstantFpsVendorKeys]); null = none. */
     val constantFpsVendor: ConstantFpsVendorKeys.Values? = null,
+    /** Stabilization keys of a video request (OIS off / EIS); independent of the constant-fps toggle. */
+    val stabilization: StabilizationRequest? = null,
     /** Locked focus distance (diopters): AF off at this distance; null keeps continuous AF. */
     val afLockDistance: Float? = null,
     /** AF mode AUTO with a START trigger at the tap region until released. */
@@ -185,6 +187,9 @@ object Camera2Controls {
                 stabilization = state.constantFpsStabilization,
                 modes = state.constantFpsKeyModes,
             ),
+            stabilization = state.previewFps?.let {
+                state.constantFpsStabilization.requestFor(snapshot, state.constantFpsKeyModes)
+            },
             afLockDistance = state.afLockDistance,
             afTapScan = state.afTapScan,
         )

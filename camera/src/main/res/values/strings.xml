@@ -68,8 +68,12 @@
     <string name="settings_video_frame_rate">Frame rate</string>
     <string name="video_frame_rate_fallback">60 fps is not available here, recording at 30 fps.</string>
     <string name="settings_constant_fps">Constant FPS</string>
-    <!-- Label above chips choosing how much video stabilization (EIS, electronic image stabilization) is used while the frame rate is held -->
-    <string name="settings_constant_fps_stabilization">Stabilization while holding the frame rate</string>
+    <!-- Label above chips choosing how much video stabilization (OIS optical, EIS electronic image stabilization) is used when recording video -->
+    <string name="settings_constant_fps_stabilization">Video stabilization</string>
+    <!-- SettingsPage: title of the first settings group (options that apply to every mode: save folder, mirroring, location) -->
+    <string name="settings_group_common">Common</string>
+    <!-- SettingsPage: title of the last settings group (debug and testing options) -->
+    <string name="settings_group_system">System</string>
     <!-- Stabilization chip: no stabilization at all, not even the optical one (OIS, the lens-shift stabilizer) -->
     <string name="constant_fps_stabilization_none">Off</string>
     <!-- Stabilization chip: only the optical stabilization (OIS, the lens-shift stabilizer), no electronic one -->
@@ -77,14 +81,14 @@
     <!-- Stabilization chip: full electronic stabilization (crops the picture a little) -->
     <string name="constant_fps_stabilization_eis">EIS</string>
     <!-- Developer test option, not translated: label above the per-key rows of the constant frame rate request keys -->
-    <string name="settings_constant_fps_keys" translatable="false">Request keys (stock = what the stock camera sends)</string>
+    <string name="settings_constant_fps_keys" translatable="false">Constant FPS request keys (stock = what the stock camera sends)</string>
     <!-- Developer test option, not translated: send the stock value of the key -->
     <string name="constant_fps_key_stock" translatable="false">Stock</string>
     <!-- Developer test option, not translated: leave the key out of the request -->
     <string name="constant_fps_key_not_sent" translatable="false">Not sent</string>
     <!-- Developer test option, not translated: send the opposite of the stock value -->
     <string name="constant_fps_key_flipped" translatable="false">Flipped</string>
-    <string name="settings_constant_fps_description">Keep the frame rate steady in the dark: the camera raises ISO instead of slowing the shutter, so dark scenes record noisier instead of dropping frames</string>
+    <string name="settings_constant_fps_description">Hold the frame rate in the dark by raising ISO instead of slowing the shutter</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
     <!-- Video frame rate in frames per second, e.g. "60 fps" -->

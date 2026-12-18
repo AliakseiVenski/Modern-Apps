@@ -14,11 +14,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.domain.ManualVideoBitrate
-import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
-import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
-import com.vayunmathur.camera.platform.camera2.VendorKeyMode
 import com.vayunmathur.camera.domain.VideoQualityTier
+import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.library.ui.FilterChip
+import com.vayunmathur.library.ui.SettingsDivider
 import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Slider
@@ -26,8 +25,9 @@ import com.vayunmathur.library.ui.Text
 import kotlin.math.roundToInt
 
 /**
- * Resolution chips and the manual bitrate slider for the selected resolution.
- * Slider stop 0 is Auto; each resolution keeps its own manual value.
+ * Frame rate, resolution, manual bitrate, stabilization and the Constant FPS switch. Slider stop 0
+ * is Auto; each resolution keeps its own manual value. Stabilization applies to every video
+ * request; Constant FPS only adds the stock camera's frame-rate request keys.
  */
 @Composable
 fun CameraVideoSettings(
@@ -42,8 +42,6 @@ fun CameraVideoSettings(
     onConstantFpsChange: (Boolean) -> Unit = {},
     constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
-    vendorKeyModes: Map<String, VendorKeyMode> = emptyMap(),
-    onVendorKeyModeChange: (String, VendorKeyMode) -> Unit = { _, _ -> },
 ) {
     Column(modifier = modifier) {
         SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
@@ -60,70 +58,7 @@ fun CameraVideoSettings(
                 }
             }
         }
-
-        SettingsSection(title = stringResource(R.string.settings_constant_fps_description)) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_constant_fps),
-                checked = constantFps,
-                onCheckedChange = onConstantFpsChange,
-            )
-            if (constantFps) {
-                Text(
-                    stringResource(R.string.settings_constant_fps_stabilization),
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ConstantFpsStabilization.entries.forEach { option ->
-                        FilterChip(
-                            selected = option == constantFpsStabilization,
-                            onClick = { onConstantFpsStabilizationChange(option) },
-                            label = {
-                                Text(
-                                    stringResource(
-                                        when (option) {
-                                            ConstantFpsStabilization.NO_OIS -> R.string.constant_fps_stabilization_none
-                                            ConstantFpsStabilization.OFF -> R.string.constant_fps_stabilization_off
-                                            ConstantFpsStabilization.EIS -> R.string.constant_fps_stabilization_eis
-                                        }
-                                    )
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
-
-        SettingsSection(title = stringResource(R.string.settings_constant_fps_keys)) {
-            ConstantFpsVendorKeys.TUNABLE.forEach { (key, flippable) ->
-                Text(key.substringAfterLast('.'), modifier = Modifier.padding(start = 16.dp, top = 8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    VendorKeyMode.entries.filter { flippable || it != VendorKeyMode.FLIPPED }.forEach { mode ->
-                        FilterChip(
-                            selected = mode == (vendorKeyModes[key] ?: VendorKeyMode.STOCK),
-                            onClick = { onVendorKeyModeChange(key, mode) },
-                            label = {
-                                Text(
-                                    stringResource(
-                                        when (mode) {
-                                            VendorKeyMode.STOCK -> R.string.constant_fps_key_stock
-                                            VendorKeyMode.NOT_SENT -> R.string.constant_fps_key_not_sent
-                                            VendorKeyMode.FLIPPED -> R.string.constant_fps_key_flipped
-                                        }
-                                    )
-                                )
-                            },
-                        )
-                    }
-                }
-            }
-        }
+        SettingsDivider()
 
         SettingsSection(title = stringResource(R.string.settings_video_resolution)) {
             Row(
@@ -146,6 +81,7 @@ fun CameraVideoSettings(
                 }
             }
         }
+        SettingsDivider()
 
         SettingsSection(title = stringResource(R.string.settings_video_bitrate)) {
             val stops = ManualVideoBitrate.stopCount(videoResolution)
@@ -176,5 +112,39 @@ fun CameraVideoSettings(
                 )
             }
         }
+        SettingsDivider()
+
+        SettingsSection(title = stringResource(R.string.settings_constant_fps_stabilization)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ConstantFpsStabilization.entries.forEach { option ->
+                    FilterChip(
+                        selected = option == constantFpsStabilization,
+                        onClick = { onConstantFpsStabilizationChange(option) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (option) {
+                                        ConstantFpsStabilization.NO_OIS -> R.string.constant_fps_stabilization_none
+                                        ConstantFpsStabilization.OFF -> R.string.constant_fps_stabilization_off
+                                        ConstantFpsStabilization.EIS -> R.string.constant_fps_stabilization_eis
+                                    }
+                                )
+                            )
+                        },
+                    )
+                }
+            }
+        }
+        SettingsDivider()
+
+        SettingsSwitchRow(
+            title = stringResource(R.string.settings_constant_fps),
+            supportingText = stringResource(R.string.settings_constant_fps_description),
+            checked = constantFps,
+            onCheckedChange = onConstantFpsChange,
+        )
     }
 }

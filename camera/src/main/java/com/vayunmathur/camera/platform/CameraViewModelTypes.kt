@@ -53,7 +53,7 @@ enum class AudioCodec(@StringRes val labelRes: Int) {
 }
 
 /** The recorded audio: codec and one or two channels (stereo falls back to mono where unsupported). */
-data class AudioRecordingSettings(val codec: AudioCodec = AudioCodec.OPUS, val stereo: Boolean = false)
+data class AudioRecordingSettings(val codec: AudioCodec = AudioCodec.AAC, val stereo: Boolean = false)
 
 /** Still photo formats selectable in settings. AVIF is encoded natively (ravif). */
 enum class PhotoFormat(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {

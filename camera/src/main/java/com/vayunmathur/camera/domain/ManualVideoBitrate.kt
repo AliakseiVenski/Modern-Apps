@@ -8,7 +8,7 @@ object ManualVideoBitrate {
     const val BITS_PER_MBPS: Int = 1_000_000
 
     fun rangeMbps(tier: VideoQualityTier): IntRange? = when (tier) {
-        VideoQualityTier.UHD -> 10..50
+        VideoQualityTier.UHD -> 5..80
         VideoQualityTier.FHD -> 5..30
         VideoQualityTier.HD, VideoQualityTier.SD -> null
     }

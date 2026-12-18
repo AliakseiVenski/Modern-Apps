@@ -170,7 +170,7 @@ class MetadataPreviews {
     }
 
     @PreviewTest
-    @Preview(name = "translate-settings-full", device = "spec:width=411dp,height=2600dp", group = "translate")
+    @Preview(name = "translate-settings-full", device = "spec:width=411dp,height=3800dp", group = "translate")
     @Composable
     fun PreviewSettingsFull() {
         DynamicTheme(darkTheme = true) {

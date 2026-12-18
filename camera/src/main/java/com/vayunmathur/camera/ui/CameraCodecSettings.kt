@@ -31,6 +31,7 @@ import com.vayunmathur.library.ui.IconCheck
 import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.OutlinedButton
 import com.vayunmathur.library.ui.SelectableDropdownMenuItem
+import com.vayunmathur.library.ui.SettingsDivider
 import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Text
@@ -120,6 +121,7 @@ fun CameraCodecSettings(
             }
         }
 
+        if (availableCodecs.size > 1) SettingsDivider()
         SettingsSection(title = stringResource(R.string.settings_audio_input_device)) {
             // Built from [OutlinedButton] + [DropdownMenu] rather than the library's
             // `ExposedDropdownMenu` wrapper, which currently recurses into itself.
@@ -185,6 +187,7 @@ fun CameraCodecSettings(
             }
         }
 
+        SettingsDivider()
         SettingsSection(title = stringResource(R.string.settings_audio_codec)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

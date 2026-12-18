@@ -14,8 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalContext
 import com.vayunmathur.library.ui.AppScaffold
-import com.vayunmathur.library.ui.SettingsSection
-import com.vayunmathur.library.ui.SettingsSwitchRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -277,71 +275,49 @@ internal fun CameraSettingsContent(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
     ) {
-        SaveLocationSection(
-            saveTarget = saveTarget,
-            onChooseFolder = onChooseFolder,
-            onReset = onResetSaveLocation,
-        )
-        CameraCodecSettings(
-            videoCodec = videoCodec,
-            audioInputDevice = audioInputDevice,
-            audioInputDeviceOptions = audioInputDeviceOptions,
-            onVideoCodecChange = onVideoCodecChange,
-            onAudioInputDeviceChange = onAudioInputDeviceChange,
-            audio = audio,
-            onAudioChange = onAudioChange,
-        )
-        CameraVideoSettings(
+        CameraVideoGroup(
             videoResolution = videoResolution,
-            manualBitrateMbps = manualVideoBitrate,
+            manualVideoBitrate = manualVideoBitrate,
             onVideoResolutionChange = onVideoResolutionChange,
-            onManualBitrateChange = onManualVideoBitrateChange,
+            onManualVideoBitrateChange = onManualVideoBitrateChange,
             videoFrameRate = videoFrameRate,
             onVideoFrameRateChange = onVideoFrameRateChange,
             constantFps = constantFps,
             onConstantFpsChange = onConstantFpsChange,
-            constantFpsStabilization = constantFpsStabilization,
-            onConstantFpsStabilizationChange = onConstantFpsStabilizationChange,
+            stabilization = constantFpsStabilization,
+            onStabilizationChange = onConstantFpsStabilizationChange,
+            videoCodec = videoCodec,
+            onVideoCodecChange = onVideoCodecChange,
+            audioInputDevice = audioInputDevice,
+            audioInputDeviceOptions = audioInputDeviceOptions,
+            onAudioInputDeviceChange = onAudioInputDeviceChange,
+            audio = audio,
+            onAudioChange = onAudioChange,
+        )
+        CameraPhotoGroup(
+            photoFormat = photoFormat,
+            onPhotoFormatChange = onPhotoFormatChange,
+            noiseReductionEnabled = noiseReductionEnabled,
+            onNoiseReductionChange = onNoiseReductionChange,
+            edgeSharpeningEnabled = edgeSharpeningEnabled,
+            onEdgeSharpeningChange = onEdgeSharpeningChange,
+            motionPhotoDuration = motionPhotoDuration,
+            onMotionDurationChange = onMotionDurationChange,
+        )
+        CameraCommonSettings(
+            saveTarget = saveTarget,
+            onChooseFolder = onChooseFolder,
+            onResetSaveLocation = onResetSaveLocation,
+            mirrorFront = mirrorFront,
+            onMirrorFrontChange = onMirrorFrontChange,
+            locationEnabled = locationEnabled,
+            onLocationEnabledChange = onLocationEnabledChange,
+        )
+        CameraSystemGroup(
+            debugOverlayEnabled = debugOverlayEnabled,
+            onDebugOverlayChange = onDebugOverlayChange,
             vendorKeyModes = vendorKeyModes,
             onVendorKeyModeChange = onVendorKeyModeChange,
         )
-
-        SettingsSection(title = stringResource(R.string.settings_mirror_front)) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_mirror_front_description),
-                checked = mirrorFront,
-                onCheckedChange = onMirrorFrontChange,
-            )
-        }
-
-        CameraPhotoFormatSettings(
-            photoFormat = photoFormat,
-            onPhotoFormatChange = onPhotoFormatChange,
-        )
-
-        CameraPostProcessingSettings(
-            noiseReductionEnabled = noiseReductionEnabled,
-            edgeSharpeningEnabled = edgeSharpeningEnabled,
-            motionPhotoDuration = motionPhotoDuration,
-            onNoiseReductionChange = onNoiseReductionChange,
-            onEdgeSharpeningChange = onEdgeSharpeningChange,
-            onMotionDurationChange = onMotionDurationChange,
-        )
-
-        SettingsSection(title = stringResource(R.string.settings_debug_overlay)) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_debug_overlay_description),
-                checked = debugOverlayEnabled,
-                onCheckedChange = onDebugOverlayChange,
-            )
-        }
-
-        SettingsSection(title = stringResource(R.string.settings_location)) {
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_location_description),
-                checked = locationEnabled,
-                onCheckedChange = onLocationEnabledChange,
-            )
-        }
     }
 }

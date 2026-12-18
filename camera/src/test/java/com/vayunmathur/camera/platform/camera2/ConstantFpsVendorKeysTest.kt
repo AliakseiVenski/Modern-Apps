@@ -13,7 +13,7 @@ class ConstantFpsVendorKeysTest {
 
     private val motorola = CharacteristicsFacade.fromFakeMap(
         cameraId = "0",
-        constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+        constantFpsVendorKeys = ConstantFpsVendorKeys.ALL,
     ).snapshot
 
     private val plain = CharacteristicsFacade.fromFakeMap(cameraId = "0").snapshot
@@ -21,7 +21,7 @@ class ConstantFpsVendorKeysTest {
     @Test fun keysAreWrittenOnlyWhenOnAndTheLensListsThem() {
         val values = assertNotNull(ConstantFpsVendorKeys.valuesFor(true, 60, motorola))
         assertEquals(60, values.fps)
-        assertEquals(ConstantFpsVendorKeys.NAMES, values.keys)
+        assertEquals(ConstantFpsVendorKeys.ALL, values.keys)
         assertNull(ConstantFpsVendorKeys.valuesFor(false, 60, motorola))
         assertNull(ConstantFpsVendorKeys.valuesFor(true, null, motorola))
         assertNull(ConstantFpsVendorKeys.valuesFor(true, 60, plain))
@@ -30,37 +30,46 @@ class ConstantFpsVendorKeysTest {
     @Test fun stabilizationFollowsWhatTheLensSupports() {
         val withEis = CharacteristicsFacade.fromFakeMap(
             cameraId = "0",
-            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
             videoStabilizationModes = listOf(0, 1, 2),
         ).snapshot
         val eis = ConstantFpsStabilization.EIS
-        assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withEis, eis)?.eis)
+        assertEquals(true, eis.requestFor(withEis).eis)
         // The lens does not list video stabilization: nothing to turn on.
-        assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola, eis)?.eis)
+        assertEquals(false, eis.requestFor(plain).eis)
         // Only the EIS option turns video stabilization on.
         for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.NO_OIS)) {
-            assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, withEis, option)?.eis, "$option")
+            assertEquals(false, option.requestFor(withEis).eis, "$option")
         }
     }
 
     @Test fun opticalStabilizationIsOnlyTurnedOffByTheNoOisOption() {
         val withOis = CharacteristicsFacade.fromFakeMap(
             cameraId = "0",
-            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
             opticalStabilizationModes = listOf(0, 1),
         ).snapshot
-        assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withOis, ConstantFpsStabilization.NO_OIS)?.noOis)
+        assertEquals(true, ConstantFpsStabilization.NO_OIS.requestFor(withOis).noOis)
         for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.EIS)) {
-            assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, withOis, option)?.noOis, "$option")
+            assertEquals(false, option.requestFor(withOis).noOis, "$option")
         }
         // A lens that cannot switch OIS off (no OFF mode listed) keeps it as is.
-        assertEquals(false, ConstantFpsVendorKeys.valuesFor(true, 60, motorola, ConstantFpsStabilization.NO_OIS)?.noOis)
+        assertEquals(false, ConstantFpsStabilization.NO_OIS.requestFor(plain).noOis)
+    }
+
+    @Test fun smartEisFollowsTheStabilizationChoiceAndItsRow() {
+        val key = ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE
+        assertEquals(1, ConstantFpsStabilization.EIS.requestFor(motorola).smartEis)
+        assertEquals(0, ConstantFpsStabilization.OFF.requestFor(motorola).smartEis)
+        assertEquals(0, ConstantFpsStabilization.NO_OIS.requestFor(motorola).smartEis)
+        assertEquals(0, ConstantFpsStabilization.EIS.requestFor(motorola, mapOf(key to VendorKeyMode.FLIPPED)).smartEis)
+        assertNull(ConstantFpsStabilization.EIS.requestFor(motorola, mapOf(key to VendorKeyMode.NOT_SENT)).smartEis)
+        // A lens that does not list the key never gets it.
+        assertNull(ConstantFpsStabilization.EIS.requestFor(plain).smartEis)
     }
 
     @Test fun faceDetectionIsOnlyAskedForWhenTheLensHasFullMode() {
         val withFaces = CharacteristicsFacade.fromFakeMap(
             cameraId = "0",
-            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+            constantFpsVendorKeys = ConstantFpsVendorKeys.ALL,
             faceDetectModes = listOf(0, 1, 2),
         ).snapshot
         assertEquals(true, ConstantFpsVendorKeys.valuesFor(true, 60, withFaces)?.faceDetect)
@@ -71,12 +80,12 @@ class ConstantFpsVendorKeysTest {
         // The recording log with None held 1/60 s in the dark with no crop or lens-motor chirp.
         val withEis = CharacteristicsFacade.fromFakeMap(
             cameraId = "0",
-            constantFpsVendorKeys = ConstantFpsVendorKeys.NAMES,
+            constantFpsVendorKeys = ConstantFpsVendorKeys.ALL,
             videoStabilizationModes = listOf(0, 1, 2),
         ).snapshot
         val values = assertNotNull(ConstantFpsVendorKeys.valuesFor(true, 60, withEis))
         assertEquals(ConstantFpsStabilization.OFF, values.stabilization)
-        assertEquals(false, values.eis)
+        assertEquals(false, values.stabilization.requestFor(withEis).eis)
     }
 
     @Test fun onlyTheListedKeysAreKept() {

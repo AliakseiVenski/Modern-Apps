@@ -13,13 +13,59 @@ enum class ConstantFpsStabilization {
     EIS,
 }
 
+/**
+ * The keys a [ConstantFpsStabilization] choice sends for one lens: OIS off and/or
+ * `CONTROL_VIDEO_STABILIZATION_MODE_ON` where the lens lists them, plus the Motorola smart EIS key
+ * ([smartEis], null when the lens lacks it or its Settings row says Not sent). They apply to every
+ * video request, with or without Constant FPS; the smart EIS key is the one vendor key sent in both cases.
+ */
+data class StabilizationRequest(val eis: Boolean, val noOis: Boolean, val smartEis: Int? = null) {
+    val isNotEmpty: Boolean get() = eis || noOis || smartEis != null
+
+    fun applyTo(builder: CaptureRequest.Builder) {
+        smartEis?.let { with(ConstantFpsVendorKeys) { builder.setSmartEis(it) } }
+        if (noOis) {
+            builder.set(
+                CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
+                CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF,
+            )
+        }
+        if (eis) {
+            builder.set(
+                CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE,
+                CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON,
+            )
+        }
+    }
+}
+
+fun ConstantFpsStabilization.requestFor(
+    snapshot: LensCharacteristicsSnapshot,
+    modes: Map<String, VendorKeyMode> = emptyMap(),
+): StabilizationRequest {
+    val stock = if (this == ConstantFpsStabilization.EIS) 1 else 0
+    val smartEis = when (modes[ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE] ?: VendorKeyMode.STOCK) {
+        VendorKeyMode.NOT_SENT -> null
+        VendorKeyMode.STOCK -> stock
+        VendorKeyMode.FLIPPED -> 1 - stock
+    }.takeIf { ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE in snapshot.constantFpsVendorKeys }
+    return StabilizationRequest(
+        eis = this == ConstantFpsStabilization.EIS &&
+            CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
+        noOis = this == ConstantFpsStabilization.NO_OIS &&
+            CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF in snapshot.opticalStabilizationModes,
+        smartEis = smartEis,
+    )
+}
+
 /** What a tunable vendor key does: the stock value, left out, or the opposite value. */
 enum class VendorKeyMode { STOCK, NOT_SENT, FLIPPED }
 
 /**
  * Vendor keys of the stock Motorola camera. With the Constant FPS toggle on, [KEYS] are written
  * with stock values; [OTHER_KEYS] are written too, each per its [VendorKeyMode] set in Settings.
- * With the toggle off nothing is written. Only keys the lens lists are written.
+ * With the toggle off only the smart EIS key is written (by [StabilizationRequest], as part of the
+ * stabilization choice). Only keys the lens lists are written.
  */
 object ConstantFpsVendorKeys {
     const val IQ_DYNAMIC_FPS_ENABLE = "com.lenovo.moto.control.IQdynamicFPS_enable"
@@ -40,6 +86,9 @@ object ConstantFpsVendorKeys {
     /** Written while Constant FPS is on, per the Settings rows. */
     val OTHER_KEYS: Set<String> =
         setOf(IS_MOTCAMERA2, VSTAB_SMART_EIS_ENABLE, SAT_FALLBACK_W2UW, SUPER_ZOOM, EXTENDED_MAX_ZOOM)
+
+    /** Every key this object may write. */
+    val ALL: Set<String> = KEYS + OTHER_KEYS
 
     /** Settings rows, always shown: the key and whether it has a flipped value (else on/off only). */
     val TUNABLE: List<Pair<String, Boolean>> = listOf(
@@ -72,8 +121,6 @@ object ConstantFpsVendorKeys {
         val fps: Int,
         val keys: Set<String>,
         val stabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
-        val eis: Boolean = false,
-        val noOis: Boolean = false,
         val faceDetect: Boolean = false,
         val modes: Map<String, VendorKeyMode> = emptyMap(),
     )
@@ -87,16 +134,12 @@ object ConstantFpsVendorKeys {
         modes: Map<String, VendorKeyMode> = emptyMap(),
     ): Values? {
         if (!constantFps || fps == null) return null
-        val keys = snapshot.constantFpsVendorKeys.intersect(KEYS + OTHER_KEYS)
+        val keys = snapshot.constantFpsVendorKeys.intersect(ALL)
         if (keys.isEmpty()) return null
         return Values(
             fps = fps,
             keys = keys,
             stabilization = stabilization,
-            eis = stabilization == ConstantFpsStabilization.EIS &&
-                CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
-            noOis = stabilization == ConstantFpsStabilization.NO_OIS &&
-                CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF in snapshot.opticalStabilizationModes,
             faceDetect = CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL in snapshot.faceDetectModes,
             modes = modes,
         )
@@ -117,8 +160,6 @@ object ConstantFpsVendorKeys {
         setVendor(values, DYNAMIC_FPS_CONFIG, FloatArray::class.java, dynamicFpsConfig(values.fps))
         setVendor(values, IS_MOTCAMERA2, Byte::class.javaObjectType, 1.toByte(), 0.toByte())
         setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1, 0)
-        val smartEis = if (values.stabilization == ConstantFpsStabilization.EIS) 1 else 0
-        setVendor(values, VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType, smartEis, 1 - smartEis)
         // Explicit zeros the stock request carries; unset, the HAL applies its own defaults.
         setVendor(values, SAT_FALLBACK_W2UW, Byte::class.javaObjectType, 0.toByte(), 1.toByte())
         setVendor(values, SUPER_ZOOM, Byte::class.javaObjectType, 0.toByte(), 1.toByte())
@@ -126,12 +167,12 @@ object ConstantFpsVendorKeys {
         if (values.faceDetect && values.modes[FACE_DETECT] != VendorKeyMode.NOT_SENT) {
             set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL)
         }
-        if (values.noOis) {
-            set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF)
-        }
-        if (values.eis) {
-            set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON)
-        }
+    }
+
+    /** Writes the smart EIS key; sent with every video request, see [StabilizationRequest]. */
+    fun CaptureRequest.Builder.setSmartEis(value: Int) {
+        runCatching { set(CaptureRequest.Key(VSTAB_SMART_EIS_ENABLE, Int::class.javaObjectType), value) }
+            .onFailure { logRejected(VSTAB_SMART_EIS_ENABLE, it) }
     }
 
     private fun <T : Any> CaptureRequest.Builder.setVendor(
