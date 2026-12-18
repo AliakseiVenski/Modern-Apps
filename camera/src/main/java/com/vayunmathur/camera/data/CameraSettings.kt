@@ -23,6 +23,7 @@ import com.vayunmathur.camera.platform.MotionPhotoDuration
 import com.vayunmathur.camera.platform.PhotoFormat
 import com.vayunmathur.camera.platform.TimerDuration
 import com.vayunmathur.camera.platform.AudioCodec
+import com.vayunmathur.camera.platform.AudioRecordingSettings
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.applyManualControls
 import com.vayunmathur.camera.platform.clearMotionFrames
@@ -52,9 +53,11 @@ private fun CameraViewModel.loadCaptureSettings() {
             CodecSupport.defaultVideoCodec
         }
     }
-    ds.getString("camera_audio_codec")?.let {
-        runCatching { audioCodecMutable.value = AudioCodec.valueOf(it) }
-    }
+    val storedCodec = ds.getString("camera_audio_codec")?.let { runCatching { AudioCodec.valueOf(it) }.getOrNull() }
+    audioRecordingMutable.value = AudioRecordingSettings(
+        storedCodec ?: AudioCodec.OPUS,
+        ds.getString("camera_audio_stereo")?.toBoolean() ?: false,
+    )
     ds.getString("camera_video_resolution")?.let {
         runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
     }
@@ -226,9 +229,12 @@ fun CameraViewModel.setPhotoFormat(format: PhotoFormat) {
     viewModelScope.launch { ds.setString("camera_photo_format", format.name) }
 }
 
-fun CameraViewModel.setAudioCodec(codec: AudioCodec) {
-    audioCodecMutable.value = codec
-    viewModelScope.launch { ds.setString("camera_audio_codec", codec.name) }
+fun CameraViewModel.setAudioRecording(settings: AudioRecordingSettings) {
+    audioRecordingMutable.value = settings
+    viewModelScope.launch {
+        ds.setString("camera_audio_codec", settings.codec.name)
+        ds.setString("camera_audio_stereo", settings.stereo.toString())
+    }
 }
 
 fun CameraViewModel.setVideoCodec(codec: VideoCodec) {

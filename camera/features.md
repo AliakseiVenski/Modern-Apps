@@ -30,6 +30,7 @@
 - Zoom, torch, exposure compensation, tap focus and AE lock keep working during a take.
 - Duplicate lenses sharing the same physical camera are collapsed into one entry.
 - Audio codec choice in Settings: Opus (default) or AAC. The Opus-only rule (`AudioEncoderPolicy`) stays in the code but is ignored when AAC is chosen. Needed because some phones' MediaMuxer rejects an Opus track in MP4 (Motorola Signature: `Failed to add the track to the muxer`), which left takes silent.
+- Stereo audio switch in Settings (off by default): two-channel recording from the built-in microphones; it ignores the chosen input device and falls back to mono when the platform offers no stereo input. Whether the phone's two microphones really give separate channels is not verified; the `audio channels=… mics=[…]` log line shows what the take used.
 - Lens switching during a take: tapping a zoom stop during recording glides the ratio smoothly instead of jumping instantly between lenses.
 - Sometimes the gallery opens a produced photo as a corrupt green-striped image. Cause not known yet; revisit later.
 

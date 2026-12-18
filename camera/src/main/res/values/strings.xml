@@ -127,6 +127,8 @@
 
     <!-- Developer option, not translated: section header for the audio codec choice -->
     <string name="settings_audio_codec" translatable="false">Audio codec (use AAC if Opus videos are silent)</string>
+    <!-- Developer option, not translated: stereo audio switch -->
+    <string name="settings_audio_stereo" translatable="false">Stereo audio (both built-in microphones; ignores the input device above)</string>
     <!-- Developer option, not translated: audio codec names -->
     <string name="audio_codec_opus" translatable="false">Opus</string>
     <string name="audio_codec_aac" translatable="false">AAC</string>

@@ -30,8 +30,8 @@ import com.vayunmathur.camera.platform.CameraViewModel
 import com.vayunmathur.camera.platform.MotionPhotoDuration
 import com.vayunmathur.camera.platform.PhotoFormat
 import com.vayunmathur.camera.domain.VideoQualityTier
-import com.vayunmathur.camera.data.setAudioCodec
-import com.vayunmathur.camera.platform.AudioCodec
+import com.vayunmathur.camera.data.setAudioRecording
+import com.vayunmathur.camera.platform.AudioRecordingSettings
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
@@ -67,7 +67,7 @@ import com.vayunmathur.library.util.NavKey
 fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewModel) {
     val locationEnabled by viewModel.locationEnabled.collectAsState()
     val videoCodec by viewModel.videoCodec.collectAsState()
-    val audioCodec by viewModel.audioCodec.collectAsState()
+    val audio by viewModel.audioRecording.collectAsState()
     val videoResolution by viewModel.videoResolution.collectAsState()
     val videoFrameRate by viewModel.videoFrameRate.collectAsState()
     val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
@@ -203,8 +203,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 },
                 onResetSaveLocation = { viewModel.clearSaveTreeUri() },
                 onVideoCodecChange = { viewModel.setVideoCodec(it); noteIfDeferred() },
-                audioCodec = audioCodec,
-                onAudioCodecChange = { viewModel.setAudioCodec(it) },
+                audio = audio,
+                onAudioChange = { viewModel.setAudioRecording(it) },
                 onAudioInputDeviceChange = { viewModel.setAudioInputDevice(it); noteIfDeferred() },
                 onMirrorFrontChange = { viewModel.setMirrorFront(it); noteIfDeferred() },
                 onPhotoFormatChange = { viewModel.setPhotoFormat(it); noteIfDeferred() },
@@ -247,8 +247,8 @@ internal fun CameraSettingsContent(
     onChooseFolder: () -> Unit,
     onResetSaveLocation: () -> Unit,
     onVideoCodecChange: (VideoCodec) -> Unit,
-    audioCodec: AudioCodec = AudioCodec.OPUS,
-    onAudioCodecChange: (AudioCodec) -> Unit = {},
+    audio: AudioRecordingSettings = AudioRecordingSettings(),
+    onAudioChange: (AudioRecordingSettings) -> Unit = {},
     videoResolution: VideoQualityTier = VideoQualityTier.UHD,
     manualVideoBitrate: Map<VideoQualityTier, Int> = emptyMap(),
     onVideoResolutionChange: (VideoQualityTier) -> Unit = {},
@@ -288,8 +288,8 @@ internal fun CameraSettingsContent(
             audioInputDeviceOptions = audioInputDeviceOptions,
             onVideoCodecChange = onVideoCodecChange,
             onAudioInputDeviceChange = onAudioInputDeviceChange,
-            audioCodec = audioCodec,
-            onAudioCodecChange = onAudioCodecChange,
+            audio = audio,
+            onAudioChange = onAudioChange,
         )
         CameraVideoSettings(
             videoResolution = videoResolution,

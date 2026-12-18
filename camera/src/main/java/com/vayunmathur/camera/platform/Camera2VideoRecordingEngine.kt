@@ -37,6 +37,8 @@ data class CustomRecordingConfig(
     // Opus follows AudioEncoderPolicy (a device without an Opus encoder records video-only). AAC is the
     // user's explicit Settings choice and bypasses that policy.
     val audioCodec: AudioCodec = AudioCodec.OPUS,
+    /** Two-channel audio from the built-in microphones; falls back to mono when stereo input is unavailable. */
+    val audioStereo: Boolean = false,
     val audioSampleRate: Int = 48_000,
     val audioBitrateBps: Int = 128_000,
     val iFrameIntervalSec: Int = 1,

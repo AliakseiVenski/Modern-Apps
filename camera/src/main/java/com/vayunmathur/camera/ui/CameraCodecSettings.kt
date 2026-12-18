@@ -21,6 +21,7 @@ import com.vayunmathur.camera.R
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
 import com.vayunmathur.camera.platform.AudioCodec
+import com.vayunmathur.camera.platform.AudioRecordingSettings
 import com.vayunmathur.camera.platform.CodecSupport
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.library.ui.DropdownMenu
@@ -31,6 +32,7 @@ import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.OutlinedButton
 import com.vayunmathur.library.ui.SelectableDropdownMenuItem
 import com.vayunmathur.library.ui.SettingsSection
+import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Text
 
 /**
@@ -49,8 +51,8 @@ fun CameraCodecSettings(
     onVideoCodecChange: (VideoCodec) -> Unit,
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
     modifier: Modifier = Modifier,
-    audioCodec: AudioCodec = AudioCodec.OPUS,
-    onAudioCodecChange: (AudioCodec) -> Unit = {},
+    audio: AudioRecordingSettings = AudioRecordingSettings(),
+    onAudioChange: (AudioRecordingSettings) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         val availableCodecs = remember {
@@ -190,12 +192,17 @@ fun CameraCodecSettings(
             ) {
                 AudioCodec.entries.forEach { codec ->
                     FilterChip(
-                        selected = codec == audioCodec,
-                        onClick = { onAudioCodecChange(codec) },
+                        selected = codec == audio.codec,
+                        onClick = { onAudioChange(audio.copy(codec = codec)) },
                         label = { Text(stringResource(codec.labelRes)) },
                     )
                 }
             }
+            SettingsSwitchRow(
+                title = stringResource(R.string.settings_audio_stereo),
+                checked = audio.stereo,
+                onCheckedChange = { onAudioChange(audio.copy(stereo = it)) },
+            )
         }
     }
 }

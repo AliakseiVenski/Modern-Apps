@@ -39,13 +39,14 @@ internal class VideoPlan(
     /** The part of the settings a prepared encoder depends on. */
     fun coreConfig(
         audioInput: com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection,
-        audioCodec: AudioCodec,
+        audio: AudioRecordingSettings,
     ) = CustomRecordingConfig(
         width = tier.width,
         height = tier.height,
         fps = fps,
         videoMime = mime,
-        audioCodec = audioCodec,
+        audioCodec = audio.codec,
+        audioStereo = audio.stereo,
         audioInputDevice = audioInput,
     )
 }
@@ -110,7 +111,7 @@ internal fun CameraViewModel.startSessionRecordingSync() {
         merge(
             cameraModeMutable.map { }, constantFpsMutable.map { }, videoResolutionMutable.map { },
             videoFrameRateMutable.map { }, bindTimeSettings.map { }, camera2RecordingMutable.map { },
-            selectedLensMutable.map { }, manualVideoBitrateMutable.map { }, audioCodecMutable.map { },
+            selectedLensMutable.map { }, manualVideoBitrateMutable.map { }, audioRecordingMutable.map { },
         ).collect { reconcileSessionRecording() }
     }
 }
@@ -122,7 +123,9 @@ private suspend fun CameraViewModel.reconcileSessionRecording() {
     val audioInput = bindTimeSettings.value.audioInputDevice
     val plan = if (wanted) withContext(Dispatchers.Default) { resolveVideoPlan() } else null
     val key = plan?.takeIf { it.cameraId != null }
-        ?.let { SessionRecordingKey(it.coreConfig(audioInput, audioCodecMutable.value), it.decision.bitrateBps) }
+        ?.let {
+            SessionRecordingKey(it.coreConfig(audioInput, audioRecordingMutable.value), it.decision.bitrateBps)
+        }
     if (key == state.sessionKey && (key == null || state.sessionCore != null)) return
     val previous = state.sessionCore
     val fresh = key?.let {
@@ -174,7 +177,7 @@ internal fun CameraViewModel.startSessionRecording(
     val surface = core.preparedEncoderSurface() ?: return false
     if (session.recordingSurface !== surface ||
         state.sessionKey?.config !=
-        plan.coreConfig(bindTimeSettings.value.audioInputDevice, audioCodecMutable.value)
+        plan.coreConfig(bindTimeSettings.value.audioInputDevice, audioRecordingMutable.value)
     ) {
         return false
     }

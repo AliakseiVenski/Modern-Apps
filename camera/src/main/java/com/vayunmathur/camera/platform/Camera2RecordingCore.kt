@@ -59,6 +59,9 @@ class Camera2RecordingCore(
     /** Audio for this take: [config]'s choice unless [setupMuxerAndAudio] overrides it at record time. */
     private var audioOn = config.audioEnabled
 
+    /** 2 when stereo was asked for and the platform offers stereo input, else 1; fixed at [setupMuxerAndAudio]. */
+    private var audioChannels = 1
+
     @Volatile private var muxerStarted = false
     private var videoTrackIndex = -1
     private var audioTrackIndex = -1
@@ -162,6 +165,15 @@ class Camera2RecordingCore(
         audioTrackExpected = false
         audioMuxerRejected = false
         audioOn = audioEnabled
+        audioChannels = if (
+            config.audioStereo && AudioRecord.getMinBufferSize(
+                config.audioSampleRate, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT,
+            ) > 0
+        ) {
+            2
+        } else {
+            1
+        }
         if (audioOn) {
             // The explicit AAC choice bypasses the Opus-only policy (some muxers reject Opus in MP4).
             val mime = if (config.audioCodec == AudioCodec.AAC) {
@@ -180,7 +192,7 @@ class Camera2RecordingCore(
             } else {
                 try {
                     val audioFormat = MediaFormat.createAudioFormat(
-                        mime, config.audioSampleRate, 1,
+                        mime, config.audioSampleRate, audioChannels,
                     ).apply {
                         setInteger(MediaFormat.KEY_BIT_RATE, config.audioBitrateBps)
                         setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, AUDIO_MAX_INPUT_BYTES)
@@ -359,13 +371,14 @@ class Camera2RecordingCore(
         audioRecord = null
     }
 
-    /** AudioRecord (mono) -> Opus encoder input buffers, with codec timestamps. No-op without audio. */
+    /** AudioRecord (mono or stereo) -> audio encoder input buffers, with codec timestamps. No-op without audio. */
     fun startAudio() {
         // No Opus encoder (or audio not requested): nothing to feed.
         if (!audioOn || !audioTrackExpected) return
+        val channelMask = if (audioChannels == 2) AudioFormat.CHANNEL_IN_STEREO else AudioFormat.CHANNEL_IN_MONO
         val minBuffer = AudioRecord.getMinBufferSize(
             config.audioSampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
+            channelMask,
             AudioFormat.ENCODING_PCM_16BIT,
         )
         if (minBuffer <= 0) {
@@ -377,7 +390,7 @@ class Camera2RecordingCore(
             AudioRecord(
                 MediaRecorder.AudioSource.CAMCORDER,
                 config.audioSampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
+                channelMask,
                 AudioFormat.ENCODING_PCM_16BIT,
                 maxOf(minBuffer, AUDIO_MAX_INPUT_BYTES),
             )
@@ -401,8 +414,14 @@ class Camera2RecordingCore(
         // system-routed input. If the device disconnects mid-recording,
         // Android reroutes the live AudioRecord itself; the read loop
         // below just keeps running.
+        // Stereo wants every built-in microphone, so a single chosen device would defeat it: system routing.
+        val wantedInput = if (audioChannels == 2) {
+            com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection.AUTO
+        } else {
+            config.audioInputDevice
+        }
         val applied = com.vayunmathur.camera.platform.camera2.PreferredAudioDeviceApplication.apply(
-            selection = config.audioInputDevice,
+            selection = wantedInput,
             devices = runCatching { audioInputDevices() }.getOrDefault(emptyList()),
             idOf = { it.id },
             typeOf = { it.type },
@@ -434,6 +453,13 @@ class Camera2RecordingCore(
             "Camera2Recorder",
             "audio route: wanted=${applied.selection} applied=${applied.applied} " +
                 "routed=${routed?.let { "id=${it.id} type=${it.type} name=${it.productName} address=${it.address}" }}",
+        )
+        val activeMics = runCatching {
+            record.activeMicrophones.joinToString { "${it.description}@${it.address}/${it.location}" }
+        }.getOrDefault("unknown")
+        Log.status(
+            "Camera2Recorder",
+            "audio channels=${record.channelCount} asked=${if (config.audioStereo) 2 else 1} mics=[$activeMics]",
         )
         if (!applied.selection.isAuto && routed != null) {
             val stuck = com.vayunmathur.camera.platform.camera2.AudioInputDevicePolicy.isRoutedTo(
@@ -475,7 +501,8 @@ class Camera2RecordingCore(
                 } catch (_: IllegalStateException) {
                     break
                 }
-                presentationUs += toCopy.toLong() * 1_000_000L / (config.audioSampleRate * AUDIO_BYTES_PER_SAMPLE)
+                val bytesPerSecond = config.audioSampleRate * AUDIO_BYTES_PER_SAMPLE * audioChannels
+                presentationUs += toCopy.toLong() * 1_000_000L / bytesPerSecond
             }
             // Queue explicit EOS so drainCodec finishes flushing Opus packets cleanly.
             try {
