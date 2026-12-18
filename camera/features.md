@@ -25,6 +25,7 @@
 - Noise reduction for video: choose the camera's noise reduction mode (Off, Fast, High quality, Minimal, Zero shutter lag) and edge mode in Settings instead of the HAL default of the record template. Reference: the Photon Camera fork defaults video to high-quality noise reduction with fast edge.
 - AWB lock: lock auto white balance (`CONTROL_AWB_LOCK`) while recording so the colour cast does not drift mid-take.
 - Open gate aspect ratio: record the full sensor aspect (largest stream the lens offers for the chosen resolution) instead of 16:9; no 21:9.
+- Performance, overall and Settings menu: scrolling Settings sometimes drops frames and the menu feels slow. Suspects, not yet profiled: the viewfinder, analysis stream and per-frame event logging keep running under Settings; a fresh install runs interpreted until background optimisation finishes (try `adb shell cmd package compile -m speed -f com.vayunmathur.camera`); first open probes encoders and reads the audio device list on the main thread; the page is one non-lazy column that recomposes entirely on any state change. Profile with `adb shell dumpsys gfxinfo com.vayunmathur.camera framestats` or the Android Studio profiler, then fix in order of cost.
 
 ## Optional / To-verify
 - HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
