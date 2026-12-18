@@ -1,7 +1,9 @@
 package com.vayunmathur.camera.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -18,9 +20,11 @@ import androidx.compose.ui.unit.dp
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
+import com.vayunmathur.camera.platform.AudioCodec
 import com.vayunmathur.camera.platform.CodecSupport
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.library.ui.DropdownMenu
+import com.vayunmathur.library.ui.FilterChip
 import com.vayunmathur.library.ui.IconArrowDropDown
 import com.vayunmathur.library.ui.IconCheck
 import com.vayunmathur.library.ui.MaterialTheme
@@ -31,11 +35,11 @@ import com.vayunmathur.library.ui.Text
 
 /**
  * Codec and audio-device pickers owned by [SettingsPage]: the video codec
- * and audio input device dropdowns. The device picker lists physical
- * microphones (only real connected devices; no synthetic default row); there
- * is no AudioSource-type or audio-codec picker (recording audio is always
- * Opus from the CAMCORDER source). Stateless: the caller passes values
- * plus change callbacks.
+ * and audio input device dropdowns plus the Opus/AAC audio codec chips.
+ * The device picker lists physical microphones (only real connected
+ * devices; no synthetic default row); there is no AudioSource-type picker
+ * (recording audio comes from the CAMCORDER source). Stateless: the
+ * caller passes values plus change callbacks.
  */
 @Composable
 fun CameraCodecSettings(
@@ -45,6 +49,8 @@ fun CameraCodecSettings(
     onVideoCodecChange: (VideoCodec) -> Unit,
     onAudioInputDeviceChange: (AudioInputDeviceSelection) -> Unit,
     modifier: Modifier = Modifier,
+    audioCodec: AudioCodec = AudioCodec.OPUS,
+    onAudioCodecChange: (AudioCodec) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         val availableCodecs = remember {
@@ -173,6 +179,21 @@ fun CameraCodecSettings(
                             selectedLeadingIcon = { IconCheck() },
                         )
                     }
+                }
+            }
+        }
+
+        SettingsSection(title = stringResource(R.string.settings_audio_codec)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AudioCodec.entries.forEach { codec ->
+                    FilterChip(
+                        selected = codec == audioCodec,
+                        onClick = { onAudioCodecChange(codec) },
+                        label = { Text(stringResource(codec.labelRes)) },
+                    )
                 }
             }
         }

@@ -46,6 +46,12 @@ enum class VideoCodec(@StringRes val labelRes: Int, @StringRes val descriptionRe
     AV1(R.string.codec_av1_label, R.string.codec_av1_description),
 }
 
+/** Audio codecs selectable for recording. AAC is the opt-out of the Opus-only policy (AudioEncoderPolicy). */
+enum class AudioCodec(@StringRes val labelRes: Int) {
+    OPUS(R.string.audio_codec_opus),
+    AAC(R.string.audio_codec_aac),
+}
+
 /** Still photo formats selectable in settings. AVIF is encoded natively (ravif). */
 enum class PhotoFormat(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {
     JPEG(R.string.photo_format_jpeg_label, R.string.photo_format_jpeg_description),

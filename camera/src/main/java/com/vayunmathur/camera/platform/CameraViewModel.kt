@@ -220,6 +220,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val videoCodecMutable = MutableStateFlow(CodecSupport.defaultVideoCodec)
     val videoCodec = videoCodecMutable.asStateFlow()
 
+    internal val audioCodecMutable = MutableStateFlow(AudioCodec.OPUS)
+    val audioCodec = audioCodecMutable.asStateFlow()
+
     /** Resolution the user picked; recording falls back down the ladder when the lens cannot stream it. */
     internal val videoResolutionMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
     val videoResolution = videoResolutionMutable.asStateFlow()

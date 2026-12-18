@@ -163,9 +163,15 @@ class Camera2RecordingCore(
         audioMuxerRejected = false
         audioOn = audioEnabled
         if (audioOn) {
-            val mime = AudioEncoderPolicy.resolveAudioMime(
-                opusEncoderAvailable = CodecSupport.isOpusAudioEncoderAvailable,
-            )
+            // The explicit AAC choice bypasses the Opus-only policy (some muxers reject Opus in MP4).
+            val mime = if (config.audioCodec == AudioCodec.AAC) {
+                MediaFormat.MIMETYPE_AUDIO_AAC
+            } else {
+                AudioEncoderPolicy.resolveAudioMime(
+                    opusEncoderAvailable = CodecSupport.isOpusAudioEncoderAvailable,
+                )
+            }
+            Log.status("Camera2Recorder", "audio codec ${mime ?: "none"} (choice=${config.audioCodec})")
             if (mime == null) {
                 Log.error(
                     "Camera2Recorder",
@@ -178,6 +184,9 @@ class Camera2RecordingCore(
                     ).apply {
                         setInteger(MediaFormat.KEY_BIT_RATE, config.audioBitrateBps)
                         setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, AUDIO_MAX_INPUT_BYTES)
+                        if (mime == MediaFormat.MIMETYPE_AUDIO_AAC) {
+                            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                        }
                     }
                     audioCodec = MediaCodec.createEncoderByType(mime).apply {
                         configure(audioFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)

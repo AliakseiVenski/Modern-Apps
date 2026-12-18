@@ -169,6 +169,7 @@ internal fun CameraViewModel.startRecording() {
         fps = fps,
         videoMime = mime,
         audioEnabled = audioEnabled,
+        audioCodec = audioCodecMutable.value,
         // Physical mic from the bind-time snapshot (held during a take).
         audioInputDevice = bindTimeSettings.value.audioInputDevice,
         // Rotation decided at record start from this lens's sensor

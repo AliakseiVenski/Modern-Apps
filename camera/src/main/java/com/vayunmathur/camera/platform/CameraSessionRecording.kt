@@ -37,14 +37,17 @@ internal class VideoPlan(
     val snapshot: LensCharacteristicsSnapshot?,
 ) {
     /** The part of the settings a prepared encoder depends on. */
-    fun coreConfig(audioInput: com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection) =
-        CustomRecordingConfig(
-            width = tier.width,
-            height = tier.height,
-            fps = fps,
-            videoMime = mime,
-            audioInputDevice = audioInput,
-        )
+    fun coreConfig(
+        audioInput: com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection,
+        audioCodec: AudioCodec,
+    ) = CustomRecordingConfig(
+        width = tier.width,
+        height = tier.height,
+        fps = fps,
+        videoMime = mime,
+        audioCodec = audioCodec,
+        audioInputDevice = audioInput,
+    )
 }
 
 /** The settings a prepared core was built for; a change prepares a new core. */
@@ -107,7 +110,7 @@ internal fun CameraViewModel.startSessionRecordingSync() {
         merge(
             cameraModeMutable.map { }, constantFpsMutable.map { }, videoResolutionMutable.map { },
             videoFrameRateMutable.map { }, bindTimeSettings.map { }, camera2RecordingMutable.map { },
-            selectedLensMutable.map { }, manualVideoBitrateMutable.map { },
+            selectedLensMutable.map { }, manualVideoBitrateMutable.map { }, audioCodecMutable.map { },
         ).collect { reconcileSessionRecording() }
     }
 }
@@ -119,7 +122,7 @@ private suspend fun CameraViewModel.reconcileSessionRecording() {
     val audioInput = bindTimeSettings.value.audioInputDevice
     val plan = if (wanted) withContext(Dispatchers.Default) { resolveVideoPlan() } else null
     val key = plan?.takeIf { it.cameraId != null }
-        ?.let { SessionRecordingKey(it.coreConfig(audioInput), it.decision.bitrateBps) }
+        ?.let { SessionRecordingKey(it.coreConfig(audioInput, audioCodecMutable.value), it.decision.bitrateBps) }
     if (key == state.sessionKey && (key == null || state.sessionCore != null)) return
     val previous = state.sessionCore
     val fresh = key?.let {
@@ -170,7 +173,8 @@ internal fun CameraViewModel.startSessionRecording(
     val core = state.sessionCore ?: return false
     val surface = core.preparedEncoderSurface() ?: return false
     if (session.recordingSurface !== surface ||
-        state.sessionKey?.config != plan.coreConfig(bindTimeSettings.value.audioInputDevice)
+        state.sessionKey?.config !=
+        plan.coreConfig(bindTimeSettings.value.audioInputDevice, audioCodecMutable.value)
     ) {
         return false
     }

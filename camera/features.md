@@ -29,6 +29,7 @@
 - Record video on the viewfinder session; starting a take does not reopen the camera.
 - Zoom, torch, exposure compensation, tap focus and AE lock keep working during a take.
 - Duplicate lenses sharing the same physical camera are collapsed into one entry.
+- Audio codec choice in Settings: Opus (default) or AAC. The Opus-only rule (`AudioEncoderPolicy`) stays in the code but is ignored when AAC is chosen. Needed because some phones' MediaMuxer rejects an Opus track in MP4 (Motorola Signature: `Failed to add the track to the muxer`), which left takes silent.
 - Lens switching during a take: tapping a zoom stop during recording glides the ratio smoothly instead of jumping instantly between lenses.
 - Sometimes the gallery opens a produced photo as a corrupt green-striped image. Cause not known yet; revisit later.
 

@@ -34,9 +34,9 @@ data class CustomRecordingConfig(
      */
     val captureFps: Int = fps,
     val videoMime: String = MediaFormat.MIMETYPE_VIDEO_AVC,
-    // Audio is always Opus (AudioEncoderPolicy.OPUS_MIME): there is no
-    // audio-mime field here because there is no second option to select,
-    // and a device without an Opus encoder records video-only instead.
+    // Opus follows AudioEncoderPolicy (a device without an Opus encoder records video-only). AAC is the
+    // user's explicit Settings choice and bypasses that policy.
+    val audioCodec: AudioCodec = AudioCodec.OPUS,
     val audioSampleRate: Int = 48_000,
     val audioBitrateBps: Int = 128_000,
     val iFrameIntervalSec: Int = 1,

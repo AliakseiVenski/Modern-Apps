@@ -14,6 +14,9 @@ package com.vayunmathur.camera.platform.camera2
  * recording core skips AudioRecord/encoder creation entirely and the
  * muxer starts on the video track alone (see [MuxerStartPolicy]).
  *
+ * The user's explicit AAC choice in Settings bypasses this policy: the recording core picks AAC itself
+ * and never asks this object.
+ *
  * Pure (no Android types) so the selection is unit-testable without a
  * codec registry; the Android side probes `MediaCodecList` once
  * (`CodecSupport.isOpusAudioEncoderAvailable`) and feeds the boolean in.

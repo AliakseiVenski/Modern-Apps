@@ -22,6 +22,7 @@ import com.vayunmathur.camera.platform.FlashMode
 import com.vayunmathur.camera.platform.MotionPhotoDuration
 import com.vayunmathur.camera.platform.PhotoFormat
 import com.vayunmathur.camera.platform.TimerDuration
+import com.vayunmathur.camera.platform.AudioCodec
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.applyManualControls
 import com.vayunmathur.camera.platform.clearMotionFrames
@@ -50,6 +51,9 @@ private fun CameraViewModel.loadCaptureSettings() {
         videoCodecMutable.value = try { VideoCodec.valueOf(it) } catch (_: Exception) {
             CodecSupport.defaultVideoCodec
         }
+    }
+    ds.getString("camera_audio_codec")?.let {
+        runCatching { audioCodecMutable.value = AudioCodec.valueOf(it) }
     }
     ds.getString("camera_video_resolution")?.let {
         runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
@@ -220,6 +224,11 @@ fun CameraViewModel.setLocationEnabled(enabled: Boolean) {
 fun CameraViewModel.setPhotoFormat(format: PhotoFormat) {
     photoFormatMutable.value = format
     viewModelScope.launch { ds.setString("camera_photo_format", format.name) }
+}
+
+fun CameraViewModel.setAudioCodec(codec: AudioCodec) {
+    audioCodecMutable.value = codec
+    viewModelScope.launch { ds.setString("camera_audio_codec", codec.name) }
 }
 
 fun CameraViewModel.setVideoCodec(codec: VideoCodec) {
