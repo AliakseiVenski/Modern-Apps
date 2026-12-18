@@ -124,8 +124,12 @@ private suspend fun CameraViewModel.reconcileSessionRecording() {
     val previous = state.sessionCore
     val fresh = key?.let {
         withContext(Dispatchers.Default) {
-            Camera2RecordingCore(it.config, { it.bitrateBps }, RecordingSessionOwnership.EXTERNALLY_OWNED)
-                .also { core -> if (core.prepareEncoderSurface() == null) core.release() }
+            Camera2RecordingCore(
+                it.config,
+                { it.bitrateBps },
+                RecordingSessionOwnership.EXTERNALLY_OWNED,
+                { com.vayunmathur.camera.platform.camera2.AudioInputDevices.enumerateInfos(app) },
+            ).also { core -> if (core.prepareEncoderSurface() == null) core.release() }
         }
     }?.takeIf { it.preparedEncoderSurface() != null }
     state.sessionCore = fresh

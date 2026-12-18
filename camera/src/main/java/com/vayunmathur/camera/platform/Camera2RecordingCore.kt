@@ -48,6 +48,7 @@ class Camera2RecordingCore(
     /** Encoded sample bytes (video + audio) handed to the muxer so far; the debug overlay shows it. */
     private val sampleBytes = java.util.concurrent.atomic.AtomicLong(0L)
     val recordedBytes: Long get() = sampleBytes.get()
+    private val audioSampleBytes = java.util.concurrent.atomic.AtomicLong(0L)
 
     private var preparedEncoderSurface: Surface? = null
     private var videoCodec: MediaCodec? = null
@@ -311,6 +312,7 @@ class Camera2RecordingCore(
                                 )
                             }
                             sampleBytes.addAndGet(adjusted.size.toLong())
+                            if (!isVideo) audioSampleBytes.addAndGet(adjusted.size.toLong())
                             muxer?.writeSampleData(trackIndex, buffer, adjusted)
                         }
                     }
@@ -419,7 +421,7 @@ class Camera2RecordingCore(
         // physical device that was picked (dev breadcrumb + a status line
         // when an explicit pick did not stick; recording continues either way).
         val routed = runCatching { record.routedDevice }.getOrNull()
-        Log.dev(
+        Log.status(
             "Camera2Recorder",
             "audio route: wanted=${applied.selection} applied=${applied.applied} " +
                 "routed=${routed?.let { "id=${it.id} type=${it.type} name=${it.productName} address=${it.address}" }}",
@@ -503,6 +505,11 @@ class Camera2RecordingCore(
     }
 
     fun finishMuxer() {
+        Log.status(
+            "Camera2Recorder",
+            "finishing: audioOn=$audioOn audioTrackExpected=$audioTrackExpected audioTrack=${audioTrackIndex >= 0} " +
+                "audioBytes=${audioSampleBytes.get()} totalBytes=${sampleBytes.get()}",
+        )
         if (muxerStarted) {
             try {
                 muxer?.stop()
