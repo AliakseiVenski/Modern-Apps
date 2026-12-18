@@ -21,6 +21,10 @@
 - Settings groups: settings organized into Video, Photo, Photo and video, System sections with thin dividers.
 - Debug overlay: add the active stabilization mode.
 - Lens init: keep camera characteristics across app restarts (today they are cached per process only).
+- GL pipeline for video (optional "look" mode): camera frames go through a `SurfaceTexture` and an OpenGL stage before the encoder, which would allow LUTs, colour adjustments and a 10-bit output surface. Today video goes straight from the camera to the encoder surface, which keeps frame pacing simple, so this stays a separate mode and is checked for frame stalls first. Reference for ideas only: the Photon Camera fork's `RealtimeVideoRenderer` (EGL context on the encoder surface, `RGB10_A2` surface when 10-bit).
+- Noise reduction for video: choose the camera's noise reduction mode (Off, Fast, High quality, Minimal, Zero shutter lag) and edge mode in Settings instead of the HAL default of the record template. Reference: the Photon Camera fork defaults video to high-quality noise reduction with fast edge.
+- AWB lock: lock auto white balance (`CONTROL_AWB_LOCK`) while recording so the colour cast does not drift mid-take.
+- Open gate aspect ratio: record the full sensor aspect (largest stream the lens offers for the chosen resolution) instead of 16:9; no 21:9.
 
 ## Optional / To-verify
 - HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
