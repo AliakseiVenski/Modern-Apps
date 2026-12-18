@@ -24,7 +24,6 @@ import com.vayunmathur.library.ui.IconCheck
 import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.OutlinedButton
 import com.vayunmathur.library.ui.SelectableDropdownMenuItem
-import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.Text
 
 /**
@@ -48,7 +47,7 @@ fun CameraPhotoFormatSettings(
     }
     val effectiveFormat = if (avifAvailable) photoFormat else PhotoFormat.JPEG
 
-    SettingsSection(title = stringResource(R.string.settings_photo_format), modifier = modifier) {
+    SettingsItem(title = stringResource(R.string.settings_photo_format), modifier = modifier) {
         var expanded by rememberSaveable { mutableStateOf(false) }
         Box(
             modifier = Modifier

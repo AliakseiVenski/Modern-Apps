@@ -16,8 +16,7 @@ import com.vayunmathur.library.ui.Text
 
 /**
  * One group of the settings screen: a title above a rounded "plate" (a tonal container surface)
- * that holds the group's controls. Controls inside are plain rows and titled sections separated
- * by [com.vayunmathur.library.ui.SettingsDivider]s.
+ * that holds the group's controls ([SettingsItem]s and [SettingsToggleRow]s, no dividers).
  */
 @Composable
 internal fun SettingsGroup(

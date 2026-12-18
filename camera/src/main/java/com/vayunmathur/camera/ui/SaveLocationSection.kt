@@ -20,7 +20,6 @@ import com.vayunmathur.camera.data.SafDocuments
 import com.vayunmathur.camera.data.SaveTarget
 import com.vayunmathur.library.ui.IconFolder
 import com.vayunmathur.library.ui.OutlinedButton
-import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.Text
 import com.vayunmathur.library.ui.TextButton
 
@@ -40,7 +39,7 @@ internal fun SaveLocationSection(
             }
         }
     }
-    SettingsSection(title = stringResource(R.string.settings_save_location)) {
+    SettingsItem(title = stringResource(R.string.settings_save_location)) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

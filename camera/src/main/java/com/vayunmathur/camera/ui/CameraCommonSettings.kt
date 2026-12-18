@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.data.SaveTarget
-import com.vayunmathur.library.ui.SettingsDivider
-import com.vayunmathur.library.ui.SettingsSwitchRow
 
 /** The "Common" group: where files are saved plus the options that apply to every mode. */
 @Composable
@@ -24,17 +22,15 @@ internal fun CameraCommonSettings(
             onChooseFolder = onChooseFolder,
             onReset = onResetSaveLocation,
         )
-        SettingsDivider()
-        SettingsSwitchRow(
+        SettingsToggleRow(
             title = stringResource(R.string.settings_mirror_front),
-            supportingText = stringResource(R.string.settings_mirror_front_description),
+            description = stringResource(R.string.settings_mirror_front_description),
             checked = mirrorFront,
             onCheckedChange = onMirrorFrontChange,
         )
-        SettingsDivider()
-        SettingsSwitchRow(
+        SettingsToggleRow(
             title = stringResource(R.string.settings_location),
-            supportingText = stringResource(R.string.settings_location_description),
+            description = stringResource(R.string.settings_location_description),
             checked = locationEnabled,
             onCheckedChange = onLocationEnabledChange,
         )

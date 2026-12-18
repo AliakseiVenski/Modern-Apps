@@ -17,9 +17,6 @@ import com.vayunmathur.camera.domain.ManualVideoBitrate
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.library.ui.FilterChip
-import com.vayunmathur.library.ui.SettingsDivider
-import com.vayunmathur.library.ui.SettingsSection
-import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Slider
 import com.vayunmathur.library.ui.Text
 import kotlin.math.roundToInt
@@ -44,7 +41,7 @@ fun CameraVideoSettings(
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
 ) {
     Column(modifier = modifier) {
-        SettingsSection(title = stringResource(R.string.settings_video_frame_rate)) {
+        SettingsItem(title = stringResource(R.string.settings_video_frame_rate)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -58,9 +55,7 @@ fun CameraVideoSettings(
                 }
             }
         }
-        SettingsDivider()
-
-        SettingsSection(title = stringResource(R.string.settings_video_resolution)) {
+        SettingsItem(title = stringResource(R.string.settings_video_resolution)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -81,9 +76,7 @@ fun CameraVideoSettings(
                 }
             }
         }
-        SettingsDivider()
-
-        SettingsSection(title = stringResource(R.string.settings_video_bitrate)) {
+        SettingsItem(title = stringResource(R.string.settings_video_bitrate)) {
             val stops = ManualVideoBitrate.stopCount(videoResolution)
             val stop = ManualVideoBitrate.stopFor(videoResolution, manualBitrateMbps[videoResolution])
             Row(
@@ -112,9 +105,7 @@ fun CameraVideoSettings(
                 )
             }
         }
-        SettingsDivider()
-
-        SettingsSection(title = stringResource(R.string.settings_constant_fps_stabilization)) {
+        SettingsItem(title = stringResource(R.string.settings_constant_fps_stabilization)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -138,11 +129,9 @@ fun CameraVideoSettings(
                 }
             }
         }
-        SettingsDivider()
-
-        SettingsSwitchRow(
+        SettingsToggleRow(
             title = stringResource(R.string.settings_constant_fps),
-            supportingText = stringResource(R.string.settings_constant_fps_description),
+            description = stringResource(R.string.settings_constant_fps_description),
             checked = constantFps,
             onCheckedChange = onConstantFpsChange,
         )

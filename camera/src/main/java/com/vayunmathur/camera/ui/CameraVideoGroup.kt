@@ -9,7 +9,6 @@ import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
-import com.vayunmathur.library.ui.SettingsDivider
 
 /** The "Video" group: capture quality, stabilization, Constant FPS, then the video and audio encoders. */
 @Composable
@@ -45,7 +44,6 @@ internal fun CameraVideoGroup(
             constantFpsStabilization = stabilization,
             onConstantFpsStabilizationChange = onStabilizationChange,
         )
-        SettingsDivider()
         CameraCodecSettings(
             videoCodec = videoCodec,
             audioInputDevice = audioInputDevice,

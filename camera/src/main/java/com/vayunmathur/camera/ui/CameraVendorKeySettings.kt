@@ -13,7 +13,6 @@ import com.vayunmathur.camera.R
 import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
 import com.vayunmathur.camera.platform.camera2.VendorKeyMode
 import com.vayunmathur.library.ui.FilterChip
-import com.vayunmathur.library.ui.SettingsSection
 import com.vayunmathur.library.ui.Text
 
 /**
@@ -26,7 +25,7 @@ fun CameraVendorKeySettings(
     onVendorKeyModeChange: (String, VendorKeyMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    SettingsSection(title = stringResource(R.string.settings_constant_fps_keys), modifier = modifier) {
+    SettingsItem(title = stringResource(R.string.settings_constant_fps_keys), modifier = modifier) {
         Column {
             ConstantFpsVendorKeys.TUNABLE.forEach { (key, flippable) ->
                 Text(key.substringAfterLast('.'), modifier = Modifier.padding(start = 16.dp, top = 8.dp))

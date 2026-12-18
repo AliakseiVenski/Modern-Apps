@@ -31,9 +31,6 @@ import com.vayunmathur.library.ui.IconCheck
 import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.OutlinedButton
 import com.vayunmathur.library.ui.SelectableDropdownMenuItem
-import com.vayunmathur.library.ui.SettingsDivider
-import com.vayunmathur.library.ui.SettingsSection
-import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Text
 
 /**
@@ -64,7 +61,7 @@ fun CameraCodecSettings(
             }
         }
         if (availableCodecs.size > 1) {
-            SettingsSection(title = stringResource(R.string.settings_video_codec)) {
+            SettingsItem(title = stringResource(R.string.settings_video_codec)) {
                 // Built from [OutlinedButton] + [DropdownMenu] rather than the library's
                 // `ExposedDropdownMenu` wrapper, which currently recurses into itself.
                 var expanded by rememberSaveable { mutableStateOf(false) }
@@ -121,8 +118,7 @@ fun CameraCodecSettings(
             }
         }
 
-        if (availableCodecs.size > 1) SettingsDivider()
-        SettingsSection(title = stringResource(R.string.settings_audio_input_device)) {
+        SettingsItem(title = stringResource(R.string.settings_audio_input_device)) {
             // Built from [OutlinedButton] + [DropdownMenu] rather than the library's
             // `ExposedDropdownMenu` wrapper, which currently recurses into itself.
             var audioExpanded by rememberSaveable { mutableStateOf(false) }
@@ -187,8 +183,7 @@ fun CameraCodecSettings(
             }
         }
 
-        SettingsDivider()
-        SettingsSection(title = stringResource(R.string.settings_audio_codec)) {
+        SettingsItem(title = stringResource(R.string.settings_audio_codec)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -201,11 +196,12 @@ fun CameraCodecSettings(
                     )
                 }
             }
-            SettingsSwitchRow(
-                title = stringResource(R.string.settings_audio_stereo),
-                checked = audio.stereo,
-                onCheckedChange = { onAudioChange(audio.copy(stereo = it)) },
-            )
         }
+        SettingsToggleRow(
+            title = stringResource(R.string.settings_audio_stereo),
+            description = stringResource(R.string.settings_audio_stereo_description),
+            checked = audio.stereo,
+            onCheckedChange = { onAudioChange(audio.copy(stereo = it)) },
+        )
     }
 }

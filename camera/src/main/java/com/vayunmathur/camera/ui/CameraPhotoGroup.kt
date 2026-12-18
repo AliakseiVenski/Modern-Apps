@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.platform.MotionPhotoDuration
 import com.vayunmathur.camera.platform.PhotoFormat
-import com.vayunmathur.library.ui.SettingsDivider
 
 /** The "Photo" group: still format, post-processing and Motion Photo. */
 @Composable
@@ -24,7 +23,6 @@ internal fun CameraPhotoGroup(
             photoFormat = photoFormat,
             onPhotoFormatChange = onPhotoFormatChange,
         )
-        SettingsDivider()
         CameraPostProcessingSettings(
             noiseReductionEnabled = noiseReductionEnabled,
             edgeSharpeningEnabled = edgeSharpeningEnabled,

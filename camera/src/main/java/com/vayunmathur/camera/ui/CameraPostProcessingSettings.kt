@@ -22,9 +22,6 @@ import com.vayunmathur.library.ui.IconArrowDropDown
 import com.vayunmathur.library.ui.IconCheck
 import com.vayunmathur.library.ui.OutlinedButton
 import com.vayunmathur.library.ui.SelectableDropdownMenuItem
-import com.vayunmathur.library.ui.SettingsDivider
-import com.vayunmathur.library.ui.SettingsSection
-import com.vayunmathur.library.ui.SettingsSwitchRow
 import com.vayunmathur.library.ui.Text
 
 /**
@@ -45,23 +42,21 @@ fun CameraPostProcessingSettings(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        SettingsSwitchRow(
+        SettingsToggleRow(
             title = stringResource(R.string.settings_noise_reduction),
-            supportingText = stringResource(R.string.settings_noise_reduction_description),
+            description = stringResource(R.string.settings_noise_reduction_description),
             checked = noiseReductionEnabled,
             onCheckedChange = onNoiseReductionChange,
         )
-        SettingsDivider()
 
-        SettingsSwitchRow(
+        SettingsToggleRow(
             title = stringResource(R.string.settings_edge_sharpening),
-            supportingText = stringResource(R.string.settings_edge_sharpening_description),
+            description = stringResource(R.string.settings_edge_sharpening_description),
             checked = edgeSharpeningEnabled,
             onCheckedChange = onEdgeSharpeningChange,
         )
-        SettingsDivider()
 
-        SettingsSection(title = stringResource(R.string.settings_motion_photo)) {
+        SettingsItem(title = stringResource(R.string.settings_motion_photo)) {
             // Built from [OutlinedButton] + [DropdownMenu] like the codec/audio pickers
             // in SettingsPage, rather than the library's `ExposedDropdownMenu` wrapper,
             // which currently recurses into itself.
