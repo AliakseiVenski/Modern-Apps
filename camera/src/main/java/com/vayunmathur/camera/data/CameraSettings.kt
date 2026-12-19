@@ -103,6 +103,7 @@ private fun CameraViewModel.loadPreferenceToggles() {
     ds.getString("camera_grid")?.let { gridEnabledMutable.value = it.toBoolean() }
     ds.getString("camera_level")?.let { levelEnabledMutable.value = it.toBoolean() }
     ds.getString("camera_debug_overlay")?.let { debugOverlayMutable.value = it.toBoolean() }
+    ds.getString("camera_awb_lock")?.let { awbLockMutable.value = it.toBoolean() }
     ds.getString("camera_last_mode")?.let { name ->
         runCatching { CameraMode.valueOf(name) }.getOrNull()
             ?.takeUnless { it.isBackCameraOnly() }
@@ -255,6 +256,11 @@ fun CameraViewModel.setVideoFrameRate(fps: Int) {
 fun CameraViewModel.setConstantFps(enabled: Boolean) {
     constantFpsMutable.value = enabled
     viewModelScope.launch { ds.setString("camera_constant_fps", enabled.toString()) }
+}
+
+fun CameraViewModel.setAwbLock(enabled: Boolean) {
+    awbLockMutable.value = enabled
+    viewModelScope.launch { ds.setString("camera_awb_lock", enabled.toString()) }
 }
 
 fun CameraViewModel.setConstantFpsStabilization(stabilization: ConstantFpsStabilization) {

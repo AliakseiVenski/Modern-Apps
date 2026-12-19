@@ -6,6 +6,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import com.vayunmathur.camera.R
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -54,6 +55,14 @@ enum class AudioCodec(@StringRes val labelRes: Int) {
 
 /** The recorded audio: codec and one or two channels (stereo falls back to mono where unsupported). */
 data class AudioRecordingSettings(val codec: AudioCodec = AudioCodec.AAC, val stereo: Boolean = false)
+
+/** Rough colour temperature from green-normalised AWB gains, rounded to 10 K. */
+internal fun approximateAwbKelvin(redRatio: Float, blueRatio: Float): Int? {
+    if (redRatio <= 0f || blueRatio <= 0f) return null
+    val kelvin = 6500.0 * (redRatio / blueRatio).toDouble().pow(1.3)
+    if (!kelvin.isFinite()) return null
+    return ((kelvin / 10.0).roundToInt() * 10).coerceIn(1500, 12000)
+}
 
 /** Still photo formats selectable in settings. AVIF is encoded natively (ravif). */
 enum class PhotoFormat(@StringRes val labelRes: Int, @StringRes val descriptionRes: Int) {

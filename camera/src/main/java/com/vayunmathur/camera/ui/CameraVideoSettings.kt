@@ -37,6 +37,8 @@ fun CameraVideoSettings(
     modifier: Modifier = Modifier,
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
+    awbLock: Boolean = false,
+    onAwbLockChange: (Boolean) -> Unit = {},
     constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
 ) {
@@ -134,6 +136,12 @@ fun CameraVideoSettings(
             description = stringResource(R.string.settings_constant_fps_description),
             checked = constantFps,
             onCheckedChange = onConstantFpsChange,
+        )
+        SettingsToggleRow(
+            title = stringResource(R.string.settings_awb_lock),
+            description = stringResource(R.string.settings_awb_lock_description),
+            checked = awbLock,
+            onCheckedChange = onAwbLockChange,
         )
     }
 }

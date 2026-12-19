@@ -21,6 +21,8 @@ internal fun CameraVideoGroup(
     onVideoFrameRateChange: (Int) -> Unit,
     constantFps: Boolean,
     onConstantFpsChange: (Boolean) -> Unit,
+    awbLock: Boolean,
+    onAwbLockChange: (Boolean) -> Unit,
     stabilization: ConstantFpsStabilization,
     onStabilizationChange: (ConstantFpsStabilization) -> Unit,
     videoCodec: VideoCodec,
@@ -41,6 +43,8 @@ internal fun CameraVideoGroup(
             onVideoFrameRateChange = onVideoFrameRateChange,
             constantFps = constantFps,
             onConstantFpsChange = onConstantFpsChange,
+            awbLock = awbLock,
+            onAwbLockChange = onAwbLockChange,
             constantFpsStabilization = stabilization,
             onConstantFpsStabilizationChange = onStabilizationChange,
         )

@@ -36,7 +36,7 @@ internal fun SettingsGroup(
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(bottom = 8.dp), content = content)
+            Column(modifier = Modifier.padding(top = 1.dp, bottom = 13.dp), content = content)
         }
     }
 }

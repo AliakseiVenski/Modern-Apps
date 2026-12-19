@@ -89,6 +89,10 @@
     <!-- Developer test option, not translated: send the opposite of the stock value -->
     <string name="constant_fps_key_flipped" translatable="false">Flipped</string>
     <string name="settings_constant_fps_description">Hold the frame rate in the dark by raising ISO instead of slowing the shutter</string>
+    <!-- Settings toggle: freeze automatic white balance for the whole video take -->
+    <string name="settings_awb_lock">AWB lock</string>
+    <!-- Settings toggle description: what the AWB lock does -->
+    <string name="settings_awb_lock_description">Keep white balance fixed during a recording</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
     <!-- Video frame rate in frames per second, e.g. "60 fps" -->

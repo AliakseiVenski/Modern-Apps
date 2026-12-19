@@ -45,6 +45,7 @@ import com.vayunmathur.camera.data.setNoiseReductionEnabled
 import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
+import com.vayunmathur.camera.data.setAwbLock
 import com.vayunmathur.camera.data.setConstantFps
 import com.vayunmathur.camera.data.setConstantFpsKeyMode
 import com.vayunmathur.camera.data.setConstantFpsStabilization
@@ -70,6 +71,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val videoFrameRate by viewModel.videoFrameRate.collectAsState()
     val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
+    val awbLock by viewModel.awbLock.collectAsState()
     val constantFpsStabilization by viewModel.constantFpsStabilization.collectAsState()
     val vendorKeyModes by viewModel.constantFpsKeyModes.collectAsState()
     val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
@@ -171,6 +173,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
                 constantFps = constantFps,
                 onConstantFpsChange = { viewModel.setConstantFps(it) },
+                awbLock = awbLock,
+                onAwbLockChange = { viewModel.setAwbLock(it) },
                 constantFpsStabilization = constantFpsStabilization,
                 onConstantFpsStabilizationChange = { viewModel.setConstantFpsStabilization(it) },
                 vendorKeyModes = vendorKeyModes,
@@ -255,6 +259,8 @@ internal fun CameraSettingsContent(
     onVideoFrameRateChange: (Int) -> Unit = {},
     constantFps: Boolean = false,
     onConstantFpsChange: (Boolean) -> Unit = {},
+    awbLock: Boolean = false,
+    onAwbLockChange: (Boolean) -> Unit = {},
     constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     onConstantFpsStabilizationChange: (ConstantFpsStabilization) -> Unit = {},
     vendorKeyModes: Map<String, VendorKeyMode> = emptyMap(),
@@ -284,6 +290,8 @@ internal fun CameraSettingsContent(
             onVideoFrameRateChange = onVideoFrameRateChange,
             constantFps = constantFps,
             onConstantFpsChange = onConstantFpsChange,
+            awbLock = awbLock,
+            onAwbLockChange = onAwbLockChange,
             stabilization = constantFpsStabilization,
             onStabilizationChange = onConstantFpsStabilizationChange,
             videoCodec = videoCodec,

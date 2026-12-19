@@ -37,6 +37,8 @@ internal data class DebugInfo(
     val focusDiopters: Float? = null,
     /** Bytes of the take written so far; null outside a recording. */
     val recordedBytes: Long? = null,
+    /** Approximate AWB colour temperature in K; shown always, locked or not. */
+    val awbKelvin: Int? = null,
 )
 
 /** Debug overlay over the viewfinder, shown only when the Settings toggle is on. */
@@ -56,6 +58,7 @@ fun CameraDebugOverlay(viewModel: CameraViewModel, modifier: Modifier = Modifier
                 codec = viewModel.videoCodecMutable.value.name,
                 bitrateMbps = viewModel.boundVideoBitrateBps?.let { it / 1_000_000 },
                 focusDiopters = viewModel.lastLensFocusDistance,
+                awbKelvin = viewModel.lastAwbKelvin,
                 recordedBytes = if (viewModel.isRecording.value) {
                     (viewModel.camera2RecordingState.engine as? SessionRecordingEngine)?.core?.recordedBytes
                 } else {
@@ -80,6 +83,7 @@ internal fun DebugOverlayText(info: DebugInfo, modifier: Modifier = Modifier) {
         info.measuredFps?.let { "$it fps" },
         shutter,
         info.iso?.let { "ISO $it" },
+        info.awbKelvin?.let { "AWB ${it}K" },
     ).joinToString(" · ")
     val output = listOfNotNull(
         info.codec,

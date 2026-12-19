@@ -18,10 +18,15 @@ fun Camera2Session.setRecordingSurface(surface: Surface?) {
  * the executor right after the new request is issued, so a stop can signal end of stream knowing no
  * further frames are requested for the encoder.
  */
-fun Camera2Session.setEncoderActive(active: Boolean, onApplied: () -> Unit = {}) {
+fun Camera2Session.setEncoderActive(
+    active: Boolean,
+    lockAwb: Boolean = false,
+    onApplied: () -> Unit = {},
+) {
     try {
         executor.execute {
-            controls = controls.copy(encoderActive = active && recordingSurface != null)
+            val recording = active && recordingSurface != null
+            controls = controls.copy(encoderActive = recording, lockAwbDuringRecording = recording && lockAwb)
             issueRepeatingRequest()
             onApplied()
         }

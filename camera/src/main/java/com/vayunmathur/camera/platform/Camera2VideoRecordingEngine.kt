@@ -93,6 +93,8 @@ data class CustomRecordingConfig(
     val lockFocusDistance: Float? = null,
     /** AE exposure compensation in EV stops from the viewfinder's slider; 0 = none. */
     val exposureCompEv: Float = 0f,
+    /** Freeze auto white balance for the whole take (Settings toggle, read at record start). */
+    val awbLock: Boolean = false,
 )
 
 /** Read-back summary of a finished file (see [Camera2VideoRecordingEngine.validateOutput]). */
@@ -567,6 +569,9 @@ class Camera2VideoRecordingEngine(
             config.lockFocusDistance?.let { distance ->
                 set(CaptureRequest.CONTROL_AF_MODE, android.hardware.camera2.CameraMetadata.CONTROL_AF_MODE_OFF)
                 set(CaptureRequest.LENS_FOCUS_DISTANCE, distance)
+            }
+            if (config.awbLock) {
+                set(CaptureRequest.CONTROL_AWB_LOCK, true)
             }
             // Zoom: same resolution as the preview (CONTROL_ZOOM_RATIO
             // when honoured, centred crop region otherwise). The ratio

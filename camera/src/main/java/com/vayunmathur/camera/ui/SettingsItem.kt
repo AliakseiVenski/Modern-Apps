@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.vayunmathur.library.ui.CompactTouchTargets
 import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.Text
 
@@ -26,9 +27,11 @@ internal fun SettingsItem(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
-                .padding(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 8.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 2.dp)
                 .semantics { heading() },
         )
-        content()
+        CompactTouchTargets(size = 40.dp) {
+            Column(modifier = Modifier.padding(bottom = 3.dp)) { content() }
+        }
     }
 }

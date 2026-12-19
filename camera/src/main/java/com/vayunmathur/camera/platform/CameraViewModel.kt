@@ -235,6 +235,10 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val constantFpsMutable = MutableStateFlow(false)
     val constantFps = constantFpsMutable.asStateFlow()
 
+    /** Lock auto white balance for the whole length of each recording take. */
+    internal val awbLockMutable = MutableStateFlow(false)
+    val awbLock = awbLockMutable.asStateFlow()
+
     /** How much stabilization the constant-frame-rate request asks for (Settings chips while it is on). */
     internal val constantFpsStabilizationMutable =
         MutableStateFlow(com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization.OFF)
@@ -410,6 +414,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     @Volatile internal var lastAeExposureNanos: Long? = null
     @Volatile internal var lastFocalLengthMm: Float? = null
 
+    /** Approximate AWB colour temperature, shown by the debug overlay whether or not AWB is locked. */
+    @Volatile internal var lastAwbKelvin: Int? = null
+
     internal val frameRateMeter = FrameRateMeter()
 
     internal val debugOverlayMutable = MutableStateFlow(false)
@@ -449,6 +456,12 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
             result.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastAeExposureNanos = it }
             result.get(android.hardware.camera2.CaptureResult.CONTROL_AE_STATE)?.let { lastAeState = it }
             result.get(android.hardware.camera2.CaptureResult.LENS_FOCAL_LENGTH)?.let { lastFocalLengthMm = it }
+            result.get(android.hardware.camera2.CaptureResult.COLOR_CORRECTION_GAINS)?.let { gains ->
+                val green = (gains.greenEven + gains.greenOdd) / 2f
+                if (green > 0f) {
+                    lastAwbKelvin = approximateAwbKelvin(gains.red / green, gains.blue / green)
+                }
+            }
             lastFrameMs = android.os.SystemClock.elapsedRealtime()
             frameRateMeter.onFrame(System.nanoTime())
             cameraEventLog.onResult(result)

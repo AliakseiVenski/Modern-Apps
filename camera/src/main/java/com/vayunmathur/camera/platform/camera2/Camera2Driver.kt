@@ -285,6 +285,11 @@ internal fun CaptureRequest.Builder.applyPreviewParams(
     params.aeTargetFpsRange?.let { set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
     params.constantFpsVendor?.let { applyConstantFps(it) }
     params.stabilization?.applyTo(this)
+    if (params.awbLock) {
+        set(CaptureRequest.CONTROL_AWB_LOCK, true)
+    } else if (params.videoTemplate) {
+        set(CaptureRequest.CONTROL_AWB_LOCK, false)
+    }
         if (params.afRegions.isNotEmpty()) {
             set(CaptureRequest.CONTROL_AF_REGIONS, params.afRegions.map { it.toMeteringRectangle() }.toTypedArray())
         }

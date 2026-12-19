@@ -188,6 +188,7 @@ internal fun CameraViewModel.startSessionRecording(
         session = session,
         orientationDegrees = orientation,
         audioEnabled = audioEnabled,
+        awbLock = awbLockMutable.value,
         onSpent = { releaseCoreLater(core) },
     )
     state.engine = engine

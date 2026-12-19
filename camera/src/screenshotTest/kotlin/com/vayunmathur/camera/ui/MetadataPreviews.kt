@@ -221,6 +221,7 @@ class MetadataPreviews {
                     resolution = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
                     codec = "AVC",
                     bitrateMbps = 48,
+                    awbKelvin = 3560,
                 ),
             )
         }

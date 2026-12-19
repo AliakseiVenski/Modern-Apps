@@ -18,6 +18,7 @@ internal class SessionRecordingEngine(
     private val session: Camera2Session,
     private val orientationDegrees: Int,
     private val audioEnabled: Boolean,
+    private val awbLock: Boolean = false,
     private val onSpent: () -> Unit,
 ) : VideoRecordingEngine {
     private var outputFile: File? = null
@@ -34,7 +35,7 @@ internal class SessionRecordingEngine(
         core.startDrain()
         core.startAudio()
         running = true
-        session.setEncoderActive(true)
+        session.setEncoderActive(true, lockAwb = awbLock)
     }
 
     /** Blocks until the muxer is finalized: call off the main thread. */

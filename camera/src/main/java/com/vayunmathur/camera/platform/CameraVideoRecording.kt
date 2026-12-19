@@ -194,6 +194,7 @@ internal fun CameraViewModel.startRecording() {
             val value = exposureCompensationMutable.value
             if (value >= 0f) value * range.upper else -value * range.lower
         } ?: 0f,
+        awbLock = awbLockMutable.value,
     )
     val controller = com.vayunmathur.camera.domain.LiveBitrateController(decision, fixed = manualMbps != null)
     val engine = Camera2VideoRecordingEngine(

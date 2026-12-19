@@ -52,6 +52,8 @@ data class Camera2ControlState(
     val afTapScan: Boolean = false,
     /** The session's recording surface is a repeating-request target: a take is being encoded. */
     val encoderActive: Boolean = false,
+    /** Freeze AWB for the active take (set at record start from the Settings toggle). */
+    val lockAwbDuringRecording: Boolean = false,
 ) {
     companion object {
         val DEFAULT = Camera2ControlState()
@@ -99,6 +101,8 @@ data class ResolvedRequestParams(
      * video defaults for noise reduction, edge and tonemap, like the stock recording request.
      */
     val videoTemplate: Boolean = false,
+    /** `CONTROL_AWB_LOCK`: freeze auto white balance for this recording request. */
+    val awbLock: Boolean = false,
 )
 
 object Camera2Controls {
@@ -192,6 +196,7 @@ object Camera2Controls {
             },
             afLockDistance = state.afLockDistance,
             afTapScan = state.afTapScan,
+            awbLock = state.encoderActive && state.lockAwbDuringRecording,
         )
     }
 
