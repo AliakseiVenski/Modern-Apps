@@ -33,6 +33,7 @@ import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.LoadingIndicatorDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MenuDefaults
@@ -894,9 +895,10 @@ fun InputChip(
     enabled: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    shape: Shape = InputChipDefaults.shape,
 ) = androidx.compose.material3.InputChip(
     selected = selected, onClick = onClick, label = label, modifier = modifier,
-    enabled = enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon,
+    enabled = enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon, shape = shape,
 )
 
 @Composable
@@ -909,9 +911,10 @@ fun FilterChip(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     colors: SelectableChipColors = FilterChipDefaults.filterChipColors(),
+    shape: Shape = FilterChipDefaults.shape,
 ) = androidx.compose.material3.FilterChip(
     selected = selected, onClick = onClick, label = label, modifier = modifier,
-    enabled = enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors,
+    enabled = enabled, leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors, shape = shape,
 )
 
 @Composable
@@ -923,9 +926,10 @@ fun AssistChip(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     colors: ChipColors = AssistChipDefaults.assistChipColors(),
+    shape: Shape = AssistChipDefaults.shape,
 ) = androidx.compose.material3.AssistChip(
     onClick = onClick, label = label, modifier = modifier, enabled = enabled,
-    leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors,
+    leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors, shape = shape,
 )
 
 // --- Segmented buttons ---

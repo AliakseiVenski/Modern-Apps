@@ -9,7 +9,9 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
+import com.vayunmathur.camera.domain.CustomZoomStops
 import com.vayunmathur.camera.domain.ManualVideoBitrate
+import com.vayunmathur.camera.platform.updateZoomLevels
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
 import com.vayunmathur.camera.platform.camera2.VendorKeyMode
@@ -111,6 +113,7 @@ private fun CameraViewModel.loadPreferenceToggles() {
     }
     ds.getString("camera_mic_muted")?.let { micMutedMutable.value = it.toBoolean() }
     ds.getString("camera_zoom_ratio")?.toFloatOrNull()?.let { zoomRatioMutable.value = it }
+    ds.getString("camera_custom_zoom_stops")?.let { customZoomStopsMutable.value = CustomZoomStops.decode(it) }
     ds.getString("camera_mirror_front")?.let { mirrorFrontMutable.value = it.toBoolean() }
     ds.getString("camera_noise_reduction")?.let { noiseReductionEnabledMutable.value = it.toBoolean() }
     ds.getString("camera_edge_sharpening")?.let { edgeSharpeningEnabledMutable.value = it.toBoolean() }
@@ -251,6 +254,13 @@ fun CameraViewModel.setDebugOverlayEnabled(enabled: Boolean) {
 fun CameraViewModel.setVideoFrameRate(fps: Int) {
     videoFrameRateMutable.value = fps
     viewModelScope.launch { ds.setString("camera_video_fps", fps.toString()) }
+}
+
+fun CameraViewModel.setCustomZoomStops(stops: List<Float>) {
+    val normalized = CustomZoomStops.normalize(stops)
+    customZoomStopsMutable.value = normalized
+    updateZoomLevels(lastZoomMin, lastZoomMax)
+    viewModelScope.launch { ds.setString("camera_custom_zoom_stops", CustomZoomStops.encode(normalized)) }
 }
 
 fun CameraViewModel.setConstantFps(enabled: Boolean) {

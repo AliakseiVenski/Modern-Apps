@@ -135,6 +135,14 @@
 
     <!-- Developer option, not translated: section header for the audio codec choice -->
     <string name="settings_audio_codec" translatable="false">Audio codec (use AAC if Opus videos are silent)</string>
+    <!-- Settings, not translated: title of the user's own zoom levels row and its add / remove / dialog texts -->
+    <string name="settings_zoom_levels" translatable="false">Custom zoom levels</string>
+    <string name="settings_zoom_levels_add" translatable="false">Add +</string>
+    <string name="settings_zoom_levels_remove" translatable="false">Remove zoom level</string>
+    <string name="settings_zoom_levels_dialog_title" translatable="false">Add zoom level</string>
+    <string name="settings_zoom_levels_confirm" translatable="false">Ok</string>
+    <string name="settings_zoom_levels_cancel" translatable="false">Cancel</string>
+    <string name="settings_zoom_levels_input_label" translatable="false">Zoom ratio, for example 4.0</string>
     <!-- Developer option, not translated: stereo audio switch -->
     <string name="settings_audio_stereo" translatable="false">Stereo audio</string>
     <!-- Developer option, not translated: what the stereo audio switch does -->

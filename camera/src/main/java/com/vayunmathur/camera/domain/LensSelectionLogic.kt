@@ -34,9 +34,15 @@ object LensSelectionLogic {
     /**
      * Zoom-level pills for one lens: the UW floor (e.g. ".5") when the lens
      * can zoom out past 1x, always "1x", then the tele stop (3x) that fits in
-     * [maxZoom]. Mirrors `updateZoomLevels` in `util/CameraControls.kt`.
+     * [maxZoom], plus the user's [custom] levels that fit the lens range and
+     * are not already a pill, all in ratio order. `updateZoomLevels` in
+     * `platform/CameraControls.kt` publishes this.
      */
-    fun buildZoomLevels(minZoom: Float, maxZoom: Float): List<Pair<String, Float>> {
+    fun buildZoomLevels(
+        minZoom: Float,
+        maxZoom: Float,
+        custom: List<Float> = emptyList(),
+    ): List<Pair<String, Float>> {
         val levels = mutableListOf<Pair<String, Float>>()
         if (minZoom < 0.95f) {
             levels.add(formatZoomLabel(minZoom) to minZoom)
@@ -45,7 +51,14 @@ object LensSelectionLogic {
         for (tele in listOf(3f)) {
             if (tele <= maxZoom + 0.05f) levels.add(formatZoomLabel(tele) to tele)
         }
-        return levels
+        for (ratio in custom) {
+            val fits = ratio >= minZoom - CustomZoomStops.MERGE_TOLERANCE &&
+                ratio <= maxZoom + CustomZoomStops.MERGE_TOLERANCE
+            if (fits && levels.none { kotlin.math.abs(it.second - ratio) < CustomZoomStops.MERGE_TOLERANCE }) {
+                levels.add(formatZoomLabel(ratio) to ratio)
+            }
+        }
+        return levels.sortedBy { it.second }
     }
 
     /**

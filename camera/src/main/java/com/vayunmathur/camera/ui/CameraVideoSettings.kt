@@ -52,6 +52,7 @@ fun CameraVideoSettings(
                     FilterChip(
                         selected = fps == videoFrameRate,
                         onClick = { onVideoFrameRateChange(fps) },
+                        shape = SettingsChipShape,
                         label = { Text(stringResource(R.string.video_frame_rate_fps, fps)) },
                     )
                 }
@@ -66,6 +67,7 @@ fun CameraVideoSettings(
                     FilterChip(
                         selected = tier == videoResolution,
                         onClick = { onVideoResolutionChange(tier) },
+                        shape = SettingsChipShape,
                         label = {
                             Text(
                                 stringResource(
@@ -116,6 +118,7 @@ fun CameraVideoSettings(
                     FilterChip(
                         selected = option == constantFpsStabilization,
                         onClick = { onConstantFpsStabilizationChange(option) },
+                        shape = SettingsChipShape,
                         label = {
                             Text(
                                 stringResource(

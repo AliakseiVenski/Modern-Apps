@@ -192,6 +192,7 @@ fun CameraCodecSettings(
                     FilterChip(
                         selected = codec == audio.codec,
                         onClick = { onAudioChange(audio.copy(codec = codec)) },
+                        shape = SettingsChipShape,
                         label = { Text(stringResource(codec.labelRes)) },
                     )
                 }

@@ -39,6 +39,7 @@ fun CameraVendorKeySettings(
                             FilterChip(
                                 selected = mode == (vendorKeyModes[key] ?: VendorKeyMode.STOCK),
                                 onClick = { onVendorKeyModeChange(key, mode) },
+                                shape = SettingsChipShape,
                                 label = {
                                     Text(
                                         stringResource(

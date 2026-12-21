@@ -15,6 +15,8 @@ internal fun CameraCommonSettings(
     onMirrorFrontChange: (Boolean) -> Unit,
     locationEnabled: Boolean,
     onLocationEnabledChange: (Boolean) -> Unit,
+    customZoomStops: List<Float>,
+    onCustomZoomStopsChange: (List<Float>) -> Unit,
 ) {
     SettingsGroup(title = stringResource(R.string.settings_group_common)) {
         SaveLocationSection(
@@ -22,6 +24,7 @@ internal fun CameraCommonSettings(
             onChooseFolder = onChooseFolder,
             onReset = onResetSaveLocation,
         )
+        CameraZoomLevelSettings(stops = customZoomStops, onStopsChange = onCustomZoomStopsChange)
         SettingsToggleRow(
             title = stringResource(R.string.settings_mirror_front),
             description = stringResource(R.string.settings_mirror_front_description),

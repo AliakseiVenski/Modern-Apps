@@ -292,6 +292,14 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     internal val availableZoomLevelsMutable = MutableStateFlow(listOf("1x" to 1f))
     val availableZoomLevels = availableZoomLevelsMutable.asStateFlow()
 
+    /** The user's own zoom levels shown next to the lens stops (Settings > Common). */
+    internal val customZoomStopsMutable = MutableStateFlow<List<Float>>(emptyList())
+    val customZoomStops = customZoomStopsMutable.asStateFlow()
+
+    /** Lens zoom range of the last [updateZoomLevels], so a changed custom list can rebuild the pills. */
+    internal var lastZoomMin = 1f
+    internal var lastZoomMax = 1f
+
     // Whether the front-camera preview and saved selfie are horizontally mirrored (issue #632).
     // Default true preserves the long-standing mirror-like selfie behavior.
     internal val mirrorFrontMutable = MutableStateFlow(true)
@@ -442,6 +450,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
 
     /** `elapsedRealtime` of the newest preview result; the tap-scan watchdog reads it. */
     @Volatile internal var lastFrameMs = 0L
+
+    /** The running zoom stop glide (see [setZoomRatio]); cancelled by any newer zoom input. */
+    internal var zoomGlideJob: kotlinx.coroutines.Job? = null
 
     /** Bumped by every tap; a pending focus lock only applies if no newer tap came. */
     internal var focusTapGeneration = 0

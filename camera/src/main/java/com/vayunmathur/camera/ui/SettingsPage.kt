@@ -29,6 +29,7 @@ import com.vayunmathur.camera.platform.MotionPhotoDuration
 import com.vayunmathur.camera.platform.PhotoFormat
 import com.vayunmathur.camera.domain.VideoQualityTier
 import com.vayunmathur.camera.data.setAudioRecording
+import com.vayunmathur.camera.data.setCustomZoomStops
 import com.vayunmathur.camera.platform.AudioRecordingSettings
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
@@ -82,6 +83,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val edgeSharpeningEnabled by viewModel.edgeSharpeningEnabled.collectAsState()
     val motionPhotoDuration by viewModel.motionPhotoDuration.collectAsState()
     val saveTarget by viewModel.saveTarget.collectAsState()
+    val customZoomStops by viewModel.customZoomStops.collectAsState()
     val context = LocalContext.current
     // Physical input devices, refreshed when devices connect/disconnect.
     var audioDeviceOptions by remember {
@@ -206,6 +208,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                         }
                 },
                 onResetSaveLocation = { viewModel.clearSaveTreeUri() },
+                customZoomStops = customZoomStops,
+                onCustomZoomStopsChange = { viewModel.setCustomZoomStops(it) },
                 onVideoCodecChange = { viewModel.setVideoCodec(it); noteIfDeferred() },
                 audio = audio,
                 onAudioChange = { viewModel.setAudioRecording(it) },
@@ -276,6 +280,8 @@ internal fun CameraSettingsContent(
     onEdgeSharpeningChange: (Boolean) -> Unit,
     onMotionDurationChange: (MotionPhotoDuration) -> Unit,
     onLocationEnabledChange: (Boolean) -> Unit,
+    customZoomStops: List<Float> = emptyList(),
+    onCustomZoomStopsChange: (List<Float>) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -322,6 +328,8 @@ internal fun CameraSettingsContent(
             onMirrorFrontChange = onMirrorFrontChange,
             locationEnabled = locationEnabled,
             onLocationEnabledChange = onLocationEnabledChange,
+            customZoomStops = customZoomStops,
+            onCustomZoomStopsChange = onCustomZoomStopsChange,
         )
         CameraSystemGroup(
             debugOverlayEnabled = debugOverlayEnabled,

@@ -1,18 +1,12 @@
 package com.vayunmathur.camera.platform
 
+import com.vayunmathur.camera.domain.ZoomGlide
 import com.vayunmathur.camera.platform.camera2.Camera2Session
 import com.vayunmathur.library.log.Log
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-/** Zoom-out floor for offering the wide-angle zoom-bar entry. */
-private const val WIDE_ZOOM_ENTRY_MAX = 0.95f
-
-/** Tele zoom-bar entries and the tolerance for including them at the range edge. */
-private val TELE_ZOOM_LEVELS = listOf(3f)
-private const val TELE_ZOOM_TOLERANCE = 0.05f
 
 fun CameraViewModel.setQrResult(text: String?) {
     qrResultMutable.value = text
@@ -84,11 +78,40 @@ private fun CameraViewModel.applyZoomRatio(ratio: Float): Float? {
  * final ratio is committed through [setZoomRatio] on release.
  */
 fun CameraViewModel.setZoomRatioLive(ratio: Float) {
+    zoomGlideJob?.cancel()
     applyZoomRatio(ratio)
 }
 
-/** Committed zoom (chip tap, scrub/pinch release, lens/Wear selection). */
+/**
+ * Committed zoom (chip tap, scrub/pinch release, lens/Wear selection). A change of more than a
+ * hair glides there ([ZoomGlide]) so the camera crosses its lens switch points smoothly, in the
+ * preview and during a take; persistence and the lens-stop sync run once the glide has landed.
+ */
 fun CameraViewModel.setZoomRatio(ratio: Float) {
+    zoomGlideJob?.cancel()
+    val from = zoomRatioMutable.value
+    val range = activeCamera2Session?.characteristics?.zoomRatioRange
+    val target = if (range != null) ratio.coerceIn(range.lower, range.upper) else ratio
+    if (cameraModeMutable.value.isZoomLockedTo1x() || !ZoomGlide.shouldGlide(from, target)) {
+        commitZoomRatio(ratio)
+        return
+    }
+    zoomGlideJob = viewModelScope.launch {
+        val durationMs = ZoomGlide.durationMs(from, target)
+        val startMs = android.os.SystemClock.elapsedRealtime()
+        while (true) {
+            val progress = (android.os.SystemClock.elapsedRealtime() - startMs).toFloat() / durationMs
+            if (progress >= 1f) break
+            applyZoomRatio(ZoomGlide.ratioAt(from, target, progress))
+            delay(ZOOM_GLIDE_TICK_MS)
+        }
+        commitZoomRatio(target)
+    }
+}
+
+private const val ZOOM_GLIDE_TICK_MS = 16L
+
+private fun CameraViewModel.commitZoomRatio(ratio: Float) {
     val clamped = applyZoomRatio(ratio) ?: return
     viewModelScope.launch { ds.setString("camera_zoom_ratio", clamped.toString()) }
     // A committed zoom landing on a lens stop commits that lens too
@@ -125,15 +148,10 @@ fun CameraViewModel.updateZoomLevels(minZoom: Float, maxZoom: Float) {
             "photoActive=${photoSessionActiveMutable.value} currentRatio=${zoomRatioMutable.value} " +
             "thread=${Thread.currentThread().name}"
     )
-    val levels = mutableListOf<Pair<String, Float>>()
-    // Wide-angle entry only when the lens can actually zoom out past 1x.
-    if (minZoom < WIDE_ZOOM_ENTRY_MAX) {
-        levels.add(formatZoomLabel(minZoom) to minZoom)
-    }
-    levels.add("1x" to 1f)
-    for (tele in TELE_ZOOM_LEVELS) {
-        if (tele <= maxZoom + TELE_ZOOM_TOLERANCE) levels.add(formatZoomLabel(tele) to tele)
-    }
+    lastZoomMin = minZoom
+    lastZoomMax = maxZoom
+    val levels = com.vayunmathur.camera.domain.LensSelectionLogic
+        .buildZoomLevels(minZoom, maxZoom, customZoomStopsMutable.value)
     Log.dev(
         "NightPreview",
         "updateZoomLevels() emitting levels=$levels – if min=1f max=1f, only [1x] will show, " +
