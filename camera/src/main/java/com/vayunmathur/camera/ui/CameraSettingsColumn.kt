@@ -30,6 +30,7 @@ internal fun CameraSettingsColumn(
     // Live in-scrub zoom (no committed side effects); defaults to the
     // committed callback for previews/tests without a live session.
     onZoomLive: (Float) -> Unit = onZoomSelected,
+    zoomGlideTarget: Float? = null,
     iconRotation: Float = 0f,
     zoomRange: Pair<Float, Float> =
         (availableZoomLevels.minOfOrNull { it.second } ?: 1f) to
@@ -106,6 +107,7 @@ internal fun CameraSettingsColumn(
                         zoomLevels = availableZoomLevels,
                         onZoomSelected = onZoomSelected,
                         onZoomLive = onZoomLive,
+                        glideTarget = zoomGlideTarget,
                         zoomRange = zoomRange,
                         iconRotation = iconRotation,
                     )

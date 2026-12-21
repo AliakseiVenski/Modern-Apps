@@ -79,6 +79,7 @@ private fun CameraViewModel.applyZoomRatio(ratio: Float): Float? {
  */
 fun CameraViewModel.setZoomRatioLive(ratio: Float) {
     zoomGlideJob?.cancel()
+    zoomGlideTargetMutable.value = null
     applyZoomRatio(ratio)
 }
 
@@ -89,6 +90,7 @@ fun CameraViewModel.setZoomRatioLive(ratio: Float) {
  */
 fun CameraViewModel.setZoomRatio(ratio: Float) {
     zoomGlideJob?.cancel()
+    zoomGlideTargetMutable.value = null
     val from = zoomRatioMutable.value
     val range = activeCamera2Session?.characteristics?.zoomRatioRange
     val target = if (range != null) ratio.coerceIn(range.lower, range.upper) else ratio
@@ -96,6 +98,7 @@ fun CameraViewModel.setZoomRatio(ratio: Float) {
         commitZoomRatio(ratio)
         return
     }
+    zoomGlideTargetMutable.value = target
     zoomGlideJob = viewModelScope.launch {
         val durationMs = ZoomGlide.durationMs(from, target)
         val startMs = android.os.SystemClock.elapsedRealtime()
@@ -106,6 +109,7 @@ fun CameraViewModel.setZoomRatio(ratio: Float) {
             delay(ZOOM_GLIDE_TICK_MS)
         }
         commitZoomRatio(target)
+        zoomGlideTargetMutable.value = null
     }
 }
 

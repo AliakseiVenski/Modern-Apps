@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -217,12 +219,14 @@ internal fun BoxWithConstraintsScope.CameraPreviewBox(
     // below the settings column so its controls stay visually on top.
     TapToFocus(state = tapToFocusState, modifier = previewSize)
 
+    val zoomGlideTarget by viewModel.zoomGlideTarget.collectAsState()
     CameraSettingsColumn(
         activeSetting = state.activeSetting,
         zoomRatio = state.zoomRatio,
         availableZoomLevels = state.availableZoomLevels,
         onZoomSelected = { viewModel.setZoomRatio(it) },
         onZoomLive = { viewModel.setZoomRatioLive(it) },
+        zoomGlideTarget = zoomGlideTarget,
         iconRotation = animatedRotation,
         zoomRange = viewModel.currentZoomRange(),
         exposureComp = state.exposureComp,

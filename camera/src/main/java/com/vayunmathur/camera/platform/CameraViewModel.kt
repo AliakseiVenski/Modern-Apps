@@ -454,6 +454,10 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** The running zoom stop glide (see [setZoomRatio]); cancelled by any newer zoom input. */
     internal var zoomGlideJob: kotlinx.coroutines.Job? = null
 
+    /** Ratio of the stop the running glide heads for, else null; the zoom bar shows the live value there. */
+    internal val zoomGlideTargetMutable = MutableStateFlow<Float?>(null)
+    val zoomGlideTarget = zoomGlideTargetMutable.asStateFlow()
+
     /** Bumped by every tap; a pending focus lock only applies if no newer tap came. */
     internal var focusTapGeneration = 0
 

@@ -71,11 +71,19 @@ internal fun ZoomBar(
     // Glyph rotation for the physical device orientation: the numbers
     // rotate in place like the other chrome, the bar layout does not.
     iconRotation: Float = 0f,
+    // Ratio of the stop a chip-tap glide heads for: while it runs the live value is shown on that
+    // pill (which stays selected) instead of an extra pill appearing and disappearing.
+    glideTarget: Float? = null,
 ) {
     // Insert the live zoom ratio between the two fixed levels it falls between,
     // unless it already matches one of the listed options.
-    val liveDisplayLevels = remember(zoomLevels, currentZoom) {
-        if (zoomLevels.any { kotlin.math.abs(it.second - currentZoom) < 0.05f }) {
+    val liveDisplayLevels = remember(zoomLevels, currentZoom, glideTarget) {
+        val glidingLevel = glideTarget?.let { target ->
+            zoomLevels.firstOrNull { kotlin.math.abs(it.second - target) < 0.05f }
+        }
+        if (glidingLevel != null) {
+            zoomLevels.map { if (it == glidingLevel) formatZoomLabel(currentZoom) to it.second else it }
+        } else if (zoomLevels.any { kotlin.math.abs(it.second - currentZoom) < 0.05f }) {
             zoomLevels
         } else {
             val entry = formatZoomLabel(currentZoom) to currentZoom
@@ -162,7 +170,8 @@ internal fun ZoomBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         displayLevels.forEachIndexed { index, (label, ratio) ->
-            val isSelected = kotlin.math.abs(currentZoom - ratio) < 0.05f
+            val isSelected = kotlin.math.abs(currentZoom - ratio) < 0.05f ||
+                (glideTarget != null && kotlin.math.abs(glideTarget - ratio) < 0.05f)
             val chipDescription = stringResource(R.string.a11y_zoom_level, label)
             Box(
                 modifier = Modifier
