@@ -68,7 +68,7 @@ fun CameraCodecSettings(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .padding(start = 16.dp, end = 16.dp, top = 3.dp)
                 ) {
                     OutlinedButton(
                         onClick = { expanded = true },
@@ -130,7 +130,7 @@ fun CameraCodecSettings(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 3.dp)
             ) {
                 OutlinedButton(
                     onClick = { audioExpanded = true },
