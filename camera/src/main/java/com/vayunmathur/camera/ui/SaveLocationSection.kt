@@ -1,6 +1,5 @@
 package com.vayunmathur.camera.ui
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,49 +39,38 @@ internal fun SaveLocationSection(
         }
     }
     SettingsItem(title = stringResource(R.string.settings_save_location)) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 3.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            OutlinedButton(
+                onClick = onChooseFolder,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 4.dp),
             ) {
                 IconFolder()
                 Text(
                     folderName ?: stringResource(R.string.settings_save_location_default),
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 12.dp),
+                        .padding(start = 12.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = onChooseFolder,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 4.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_save_location_choose),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                TextButton(
-                    onClick = onReset,
-                    enabled = treeUri != null,
-                    modifier = Modifier.padding(start = 4.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_save_location_reset),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            TextButton(
+                onClick = onReset,
+                enabled = treeUri != null,
+                modifier = Modifier.padding(start = 4.dp),
+            ) {
+                Text(
+                    stringResource(R.string.settings_save_location_reset),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
