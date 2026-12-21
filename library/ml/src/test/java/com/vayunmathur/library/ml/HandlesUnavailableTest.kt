@@ -61,6 +61,97 @@ class HandlesUnavailableTest {
         assertTrue(WhisperHandle.GRAPH.endsWith(".maml"))
     }
 
+    // --- Zipformer / StreamingAsr --------------------------------------------
+
+    @Test
+    fun `streaming asr without assets is unavailable and inert`() {
+        val handle = StreamingAsrHandle.inAssets(context.assets)
+        assertFalse(handle.isAvailable)
+        assertNull(
+            handle.transcribeChunk(
+                FloatArray(StreamingAsrHandle.CHUNK_FLOATS),
+            ),
+        )
+        assertNull(handle.transcribeChunk(FloatArray(10)))
+        var finalSeen: String? = null
+        handle.listener =
+            object : StreamingAsrHandle.Listener {
+                override fun onPartial(text: String) {
+                    error("unavailable handle must not emit partials")
+                }
+
+                override fun onFinal(text: String) {
+                    finalSeen = text
+                }
+            }
+        handle.acceptChunk(FloatArray(160))
+        handle.finishUtterance()
+        assertEquals("", finalSeen)
+        assertEquals("", handle.decodeTokens(intArrayOf(4, 5)))
+        handle.close()
+        handle.close() // idempotent
+        assertTrue(handle.toString().contains("zipformer"))
+        assertEquals(80, StreamingAsrHandle.FEATURE_DIM)
+        assertEquals(39, StreamingAsrHandle.CHUNK_FRAMES)
+        assertEquals(32, StreamingAsrHandle.CHUNK_HOP)
+        assertEquals(3120, StreamingAsrHandle.CHUNK_FLOATS)
+        assertEquals(16_000, StreamingAsrHandle.SAMPLE_RATE)
+        assertEquals("tokens.txt", StreamingAsrHandle.TOKENS_FILE)
+
+        val inert = StreamingAsrHandle.create()
+        assertFalse(inert.isAvailable)
+        assertNull(
+            inert.transcribeChunk(
+                FloatArray(StreamingAsrHandle.CHUNK_FLOATS),
+            ),
+        )
+        inert.close()
+    }
+
+    @Test
+    fun `speaker embedder without asset is unavailable and inert`() {
+        val handle = SpeakerEmbedderHandle.inAssets(context.assets)
+        assertFalse(handle.isAvailable)
+        assertNull(handle.embed(FloatArray(SpeakerEmbedderHandle.MIN_SAMPLES)))
+        assertNull(handle.embed(FloatArray(160)))
+        handle.close()
+        handle.close() // idempotent
+        assertTrue(handle.toString().contains("eres2net-192"))
+        assertEquals(192, SpeakerEmbedderHandle.EMBEDDING_DIM)
+        assertEquals(16_000, SpeakerEmbedderHandle.SAMPLE_RATE)
+        assertEquals(1_360, SpeakerEmbedderHandle.MIN_SAMPLES)
+        assertEquals(160_000, SpeakerEmbedderHandle.MAX_SAMPLES)
+        assertEquals("eres2net.maml", SpeakerEmbedderHandle.GRAPH)
+
+        val inert = SpeakerEmbedderHandle.create()
+        assertFalse(inert.isAvailable)
+        assertNull(inert.embed(FloatArray(SpeakerEmbedderHandle.MIN_SAMPLES)))
+        inert.close()
+    }
+
+    @Test
+    fun `silero vad without asset is unavailable and inert`() {
+        val handle = VadHandle.inAssets(context.assets)
+        assertFalse(handle.isAvailable)
+        assertNull(handle.probability(FloatArray(VadHandle.WINDOW_SAMPLES)))
+        assertNull(handle.probability(FloatArray(10)))
+        assertFalse(handle.isSpeech(FloatArray(VadHandle.WINDOW_SAMPLES)))
+        handle.reset()
+        handle.close()
+        handle.close() // idempotent
+        assertTrue(handle.toString().contains("silero-vad-v5"))
+        assertEquals(16_000, VadHandle.SAMPLE_RATE)
+        assertEquals(512, VadHandle.WINDOW_SAMPLES)
+        assertEquals(64, VadHandle.CONTEXT_SAMPLES)
+        assertEquals("silero_vad_v5.maml", VadHandle.GRAPH)
+
+        val inert = VadHandle.create()
+        assertFalse(inert.isAvailable)
+        assertNull(inert.probability(FloatArray(VadHandle.WINDOW_SAMPLES)))
+        assertFalse(inert.isSpeech(FloatArray(VadHandle.WINDOW_SAMPLES)))
+        inert.close()
+    }
+
     // --- TinyCLIP / Maia / Nnfp ------------------------------------------------
 
     @Test

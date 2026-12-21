@@ -39,12 +39,14 @@ class FakeInputConnection : InputConnection {
     var editorActions = mutableListOf<Int>()
     var textBefore = ""
     var editorActionResult = true
+    var extracted: ExtractedText? = null
+    val selections = mutableListOf<Pair<Int, Int>>()
 
     override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = textBefore.takeLast(n)
     override fun getTextAfterCursor(n: Int, flags: Int): CharSequence = ""
     override fun getSelectedText(flags: Int): CharSequence? = null
     override fun getCursorCapsMode(reqModes: Int): Int = 0
-    override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = null
+    override fun getExtractedText(request: ExtractedTextRequest?, flags: Int): ExtractedText? = extracted
     override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean = true
     override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
         deletedCodePoints += beforeLength; return true
@@ -59,7 +61,11 @@ class FakeInputConnection : InputConnection {
     }
     override fun commitCompletion(text: CompletionInfo?): Boolean = true
     override fun commitCorrection(correctionInfo: CorrectionInfo?): Boolean = true
-    override fun setSelection(start: Int, end: Int): Boolean = true
+    override fun setSelection(start: Int, end: Int): Boolean {
+        selections += start to end
+        extracted?.let { it.selectionStart = start; it.selectionEnd = end }
+        return true
+    }
     override fun performEditorAction(editorAction: Int): Boolean {
         editorActions += editorAction; return editorActionResult
     }
@@ -627,6 +633,156 @@ class ServiceOpsTest {
         assertTrue(service.composer is HanComposer)
         service.kbState.settings = service.kbState.settings.copy(activeLayoutId = "en_qwerty")
         service.syncComposer()
+    }
+
+    @Test
+    fun `space cursor move slides selection and clamps to text bounds`() {
+        val ic = FakeInputConnection()
+        ic.extracted = ExtractedText().apply {
+            text = "hello"
+            selectionStart = 2
+            selectionEnd = 2
+            startOffset = 0
+        }
+        service.onSpaceCursorMove(ic, 2)
+        assertEquals(listOf(4 to 4), ic.selections)
+        service.onSpaceCursorMove(ic, 10)
+        assertEquals(5 to 5, ic.selections.last())
+        service.onSpaceCursorMove(ic, -10)
+        assertEquals(0 to 0, ic.selections.last())
+        val calls = ic.selections.size
+        service.onSpaceCursorMove(ic, 0)
+        assertEquals(calls, ic.selections.size)
+        val blind = FakeInputConnection()
+        service.onSpaceCursorMove(blind, 1)
+        assertTrue(blind.selections.isEmpty())
+        ic.extracted = ExtractedText().apply {
+            text = "hello world"
+            selectionStart = 2
+            selectionEnd = 5
+            startOffset = 0
+        }
+        service.onSpaceCursorMove(ic, 1)
+        assertEquals(6 to 6, ic.selections.last())
+        service.onSpaceCursorMove(ic, -1)
+        assertEquals(5 to 5, ic.selections.last())
+    }
+
+    @Test
+    fun `backspace swipe selection steps by code points and clamps`() {
+        assertEquals(3 to 5, backspaceSwipeSelection("hello", 5, -2))
+        assertEquals(5 to 5, backspaceSwipeSelection("hello", 5, 0))
+        assertEquals(0 to 5, backspaceSwipeSelection("hello", 5, -100))
+        assertEquals(2 to 5, backspaceSwipeSelection("hello", 2, 100))
+        assertEquals(4 to 5, backspaceSwipeSelection("hello", 99, -1))
+        // An emoji is one step even though it is two UTF-16 units.
+        assertEquals(1 to 3, backspaceSwipeSelection("a😀b", 1, 1))
+        assertEquals(0 to 3, backspaceSwipeSelection("a😀b", 3, -2))
+    }
+
+    @Test
+    fun `backspace swipe extends both ways from one anchor and release deletes once`() {
+        val ic = FakeInputConnection()
+        ic.extracted = ExtractedText().apply {
+            text = "hello world"
+            selectionStart = 5
+            selectionEnd = 5
+            startOffset = 0
+        }
+        service.onBackspaceSwipeSelect(ic, -2)
+        assertEquals(3 to 5, ic.selections.last())
+        // The same swipe re-extends from the gesture's anchor, not from 3.
+        service.onBackspaceSwipeSelect(ic, 2)
+        assertEquals(5 to 7, ic.selections.last())
+        service.onBackspaceSwipeSelect(ic, -100)
+        assertEquals(0 to 5, ic.selections.last())
+        service.onBackspaceSwipeSelect(ic, 100)
+        assertEquals(5 to 11, ic.selections.last())
+        // Release deletes the whole selection as a single commit, not per character.
+        service.onBackspaceSwipeSelect(ic, -3)
+        service.onBackspaceSwipeDelete(ic)
+        assertEquals(listOf(""), ic.committed)
+        assertEquals(0, ic.deletedCodePoints)
+        // The anchor is spent: a second release deletes nothing more.
+        service.onBackspaceSwipeDelete(ic)
+        assertEquals(listOf(""), ic.committed)
+    }
+
+    @Test
+    fun `backspace swipe back to anchor deletes nothing on release`() {
+        val ic = FakeInputConnection()
+        ic.extracted = ExtractedText().apply {
+            text = "hello"
+            selectionStart = 4
+            selectionEnd = 4
+            startOffset = 0
+        }
+        service.onBackspaceSwipeSelect(ic, -2)
+        assertEquals(2 to 4, ic.selections.last())
+        service.onBackspaceSwipeSelect(ic, 0)
+        assertEquals(4 to 4, ic.selections.last())
+        service.onBackspaceSwipeDelete(ic)
+        assertTrue(ic.committed.isEmpty())
+        assertEquals(0, ic.deletedCodePoints)
+    }
+
+    @Test
+    fun `backspace swipe cancel collapses to the anchor and deletes nothing`() {
+        val ic = FakeInputConnection()
+        ic.extracted = ExtractedText().apply {
+            text = "hello"
+            selectionStart = 4
+            selectionEnd = 4
+            startOffset = 0
+        }
+        service.onBackspaceSwipeSelect(ic, -2)
+        assertEquals(2 to 4, ic.selections.last())
+        service.onBackspaceSwipeCancel(ic)
+        assertEquals(4 to 4, ic.selections.last())
+        service.onBackspaceSwipeDelete(ic)
+        assertTrue(ic.committed.isEmpty())
+        assertEquals(0, ic.deletedCodePoints)
+    }
+
+    @Test
+    fun `backspace swipe is a safe no-op when the field cannot report its text`() {
+        val blind = FakeInputConnection()
+        service.onBackspaceSwipeSelect(blind, -2)
+        service.onBackspaceSwipeDelete(blind)
+        service.onBackspaceSwipeCancel(blind)
+        assertTrue(blind.selections.isEmpty())
+        assertTrue(blind.committed.isEmpty())
+    }
+
+    @Test
+    fun `backspace swipe settles composing word before anchoring`() {
+        val ic = FakeInputConnection()
+        ic.extracted = ExtractedText().apply {
+            text = "hello"
+            selectionStart = 5
+            selectionEnd = 5
+            startOffset = 0
+        }
+        service.composing.append("hi")
+        service.onBackspaceSwipeSelect(ic, -1)
+        assertEquals(0, service.composing.length)
+        assertEquals(4 to 5, ic.selections.last())
+        service.onBackspaceSwipeCancel(ic)
+    }
+
+    @Test
+    fun `space cursor move settles composing word first`() {
+        val ic = FakeInputConnection()
+        ic.extracted = ExtractedText().apply {
+            text = "hello"
+            selectionStart = 5
+            selectionEnd = 5
+            startOffset = 0
+        }
+        service.composing.append("hi")
+        service.onSpaceCursorMove(ic, -1)
+        assertEquals(0, service.composing.length)
+        assertEquals(4 to 4, ic.selections.last())
     }
 
     @Test

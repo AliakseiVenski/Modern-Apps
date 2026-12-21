@@ -27,6 +27,7 @@
 //! [`WeightSource`] rather than a [`crate::weights::Weights`], so `cargo test` builds
 //! both real networks, in full, with no device and no asset.
 
+pub mod eres2net;
 pub mod gemma4;
 pub mod gemma4_audio;
 pub mod gemma4_gather;
@@ -54,6 +55,7 @@ pub mod reference;
 pub mod schedule;
 pub mod scrfd;
 pub mod selfie;
+pub mod silero_vad;
 pub mod supertonic_duration;
 pub mod supertonic_duration_extra;
 pub mod supertonic_sampler;
@@ -63,6 +65,7 @@ pub mod supertonic_vocoder_extra;
 pub mod tinyclip;
 pub mod u2netp;
 pub mod whisper;
+pub mod zipformer;
 
 /// A `1 x c x h x w` fp16 tensor. Batch is always 1; neither net is ever batched.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,6 +151,8 @@ pub enum Act {
     /// interpreter, so the reference and the shader are the same function by construction rather
     /// than by coincidence. The cost is comparable either way.
     Gelu,
+    /// Zipformer's DoubleSwish: `x * sigmoid(x - 1)`.
+    DoubleSwish,
 }
 
 /// One quantised `1x1` Gemma projection: kernel, per-block scale, bias.

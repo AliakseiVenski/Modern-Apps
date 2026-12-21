@@ -575,6 +575,112 @@ internal object MlNative {
     external fun destroyWhisper(handle: Long)
 
     /**
+     * Bring up streaming Zipformer en-20M from its three bundled `.maml` files (encoder, decoder,
+     * joiner). Returns 0 on failure.
+     *
+     * Each graph arrives as a detached **file descriptor** plus its APK range (`offset`, `length`),
+     * so `noCompress += "maml"` is required in the hosting app. Native adopts and closes every
+     * non-negative descriptor on both success and failure paths, so callers must not close them
+     * after handing them off.
+     *
+     * Native checks all three graph ids (`28`, `29`, `30`) and tensor counts at load, builds the
+     * Vulkan encoder net with zero-initialised streaming caches, loads the Stage-D CPU decoder and
+     * joiner weights, and initialises the streaming Kaldi fbank front end and greedy search state.
+     *
+     * Freed by [destroyZipformer].
+     */
+    @Suppress("LongParameterList")
+    external fun createZipformer(
+        encoderFd: Int,
+        encoderOffset: Long,
+        encoderLength: Long,
+        decoderFd: Int,
+        decoderOffset: Long,
+        decoderLength: Long,
+        joinerFd: Int,
+        joinerOffset: Long,
+        joinerLength: Long,
+    ): Long
+
+    /**
+     * Step streaming Zipformer over one `[39, 80]` fbank chunk and return emitted non-blank token
+     * ids, or null on failure.
+     *
+     * Runs the Vulkan encoder pass, feeds `encoder_out` (`[1, 8, 512]`) through the Stage-D
+     * transducer decoder/joiner greedy search, and advances the 10-layer streaming caches in place.
+     * An empty array means the chunk emitted only blanks. Not thread-safe: callers serialise calls
+     * on one handle.
+     */
+    external fun transcribeZipformer(
+        handle: Long,
+        fbank: FloatArray,
+    ): IntArray?
+
+    /**
+     * Feed 16 kHz mono float32 PCM (`[-1, 1]`) into the streaming Kaldi fbank front end, step the
+     * Zipformer encoder and greedy search over every complete `[39, 80]` chunk (32-frame hop), and
+     * return newly emitted non-blank token ids, or null on failure.
+     */
+    external fun acceptZipformerPcm(
+        handle: Long,
+        pcm: FloatArray,
+    ): IntArray?
+
+    /**
+     * Flush trailing frames at end-of-utterance with 0.66 s zero tail padding, decode remaining
+     * `[39, 80]` chunks, reset fbank/encoder/decoder state for the next utterance, and return
+     * newly emitted non-blank token ids, or null on failure.
+     */
+    external fun finishZipformer(handle: Long): IntArray?
+
+    /**
+     * Free Zipformer's encoder net, streaming caches, fbank extractor and transducer state.
+     * Exactly once per non-zero handle from [createZipformer].
+     */
+    external fun destroyZipformer(handle: Long)
+
+    /**
+     * Bring up 3D-Speaker ERes2Net (192-dim speaker embedding) from its bundled `.maml` asset
+     * (graph id 31). Returns 0 on failure.
+     *
+     * The descriptor must be detached (`noCompress += "maml"` in the hosting app). Native adopts
+     * and closes it on every path including failure. Freed by [destroySpeakerEmbedder].
+     */
+    external fun createSpeakerEmbedder(fd: Int, offset: Long, length: Long): Long
+
+    /**
+     * Compute the 192-dim speaker embedding for 16 kHz mono float32 [pcm] (`[-1, 1]`), or null on
+     * failure or when [pcm] is shorter than [SpeakerEmbedderHandle.MIN_SAMPLES]. Clips longer than
+     * [SpeakerEmbedderHandle.MAX_SAMPLES] are truncated to 10 s natively. Not thread-safe: callers
+     * serialise calls on one handle.
+     */
+    external fun embedSpeaker(handle: Long, pcm: FloatArray): FloatArray?
+
+    /**
+     * Free ERes2Net's Vulkan trunk, host head and fbank extractor.
+     * Exactly once per non-zero handle from [createSpeakerEmbedder].
+     */
+    external fun destroySpeakerEmbedder(handle: Long)
+
+    /**
+     * Bring up Silero VAD v5 (16 kHz, CPU) from its bundled `.maml` asset (graph id 32).
+     * Returns 0 on failure. Native adopts and closes [fd] on both success and failure paths.
+     */
+    external fun createSileroVad(fd: Int, offset: Long, length: Long): Long
+
+    /**
+     * Step Silero VAD v5 over one 512-sample 16 kHz mono float32 frame and return speech
+     * probability in `0f..1f`, or `-1f` on failure / invalid handle / wrong frame length.
+     */
+    external fun sileroVadStep(handle: Long, pcm: FloatArray): Float
+
+    /** Reset Silero VAD v5's 64-sample audio context and LSTM hidden/cell state. */
+    external fun resetSileroVad(handle: Long)
+
+    /** Free Silero VAD v5 weights and state. Exactly once per non-zero handle from [createSileroVad]. */
+    external fun destroySileroVad(handle: Long)
+
+    /**
      * Detect faces in [pixels] and return them flattened, fifteen floats per face.
      *
      * The layout per face is `left, top, right, bottom, leftEyeX, leftEyeY, rightEyeX,

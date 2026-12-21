@@ -18,6 +18,7 @@ import com.vayunmathur.camera.domain.still.StillSourceTag
 import com.vayunmathur.camera.platform.still.StillPipeline
 import com.vayunmathur.camera.platform.still.StillProcessRequest
 import com.vayunmathur.camera.platform.still.captureStillMeta
+import com.vayunmathur.camera.platform.still.selectedStillCropAspect
 
 /** Shutter-timer countdown tick (1s). */
 internal const val TIMER_TICK_MS = 1000L
@@ -224,6 +225,10 @@ fun CameraViewModel.startBurst() {
         }
     }
 
+    // One shutter-time snapshot for the whole burst: every frame is
+    // planned with the quadrant the press started in.
+    val burstDisplayRotation = captureDisplayRotationSnapshot()
+
     fun shootNext(n: Int) {
         if (!burstActiveMutable.value || n > CameraViewModel.BURST_MAX) {
             finishBurst()
@@ -233,6 +238,7 @@ fun CameraViewModel.startBurst() {
         // selected format (AVIF via the processed encoder, JPEG/JPEG_R
         // as bytes) exactly like a plain single.
         session.capture(
+            displayRotationDegrees = burstDisplayRotation,
             mirrored = mirrorCaptures,
             jpegQuality = captureJpegQuality(),
             callback = object : com.vayunmathur.camera.platform.camera2.Camera2Session.StillCallback {
@@ -356,6 +362,7 @@ internal fun CameraViewModel.captureMotionPhoto() {
         session.ultraHdrSupportedJpegR,
     )
     session.capture(
+        displayRotationDegrees = captureDisplayRotationSnapshot(),
         mirrored = mirrored,
         ultraHdrRequested = ultraHdrRequested,
         jpegQuality = captureJpegQuality(),
@@ -417,7 +424,7 @@ internal fun CameraViewModel.assembleAndSaveMotionPhoto(request: MotionSaveReque
         ),
         spec = StillProcessingSpec(
             format = requestedStillFormat(),
-            cropAspect = null,
+            cropAspect = selectedStillCropAspect(),
             isUltraHdrSource = ultraHdrSource,
             motionPhotoEnabled = true,
         ),

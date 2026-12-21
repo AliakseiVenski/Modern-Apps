@@ -31,6 +31,10 @@ class RecordingActions : ImeActions {
     var backspaces = 0
     var enters = 0
     var spaces = 0
+    val cursorMoves = mutableListOf<Int>()
+    val swipeSelects = mutableListOf<Int>()
+    var swipeDeletes = 0
+    var swipeCancels = 0
     var shifts = 0
     val pages = mutableListOf<KeyboardPage>()
     val suggestions = mutableListOf<String>()
@@ -50,6 +54,10 @@ class RecordingActions : ImeActions {
     override fun onBackspace() { backspaces++ }
     override fun onEnter() { enters++ }
     override fun onSpace() { spaces++ }
+    override fun onSpaceCursorMove(steps: Int) { cursorMoves += steps }
+    override fun onBackspaceSwipeSelect(steps: Int) { swipeSelects += steps }
+    override fun onBackspaceSwipeDelete() { swipeDeletes++ }
+    override fun onBackspaceSwipeCancel() { swipeCancels++ }
     override fun onShift() { shifts++ }
     override fun setPage(page: KeyboardPage) { pages += page }
     override fun commitSuggestion(word: String) { suggestions += word }
@@ -84,6 +92,20 @@ class KeyboardScreenTest {
         // page toggle is a SpecialKey (combinedClickable)
         rule.onNodeWithText("?123").performClick()
         assertEquals(listOf(KeyboardPage.SYMBOLS), actions.pages)
+    }
+
+    @Test
+    fun `long press on symbols toggle opens emoji and tap still opens symbols`() {
+        val actions = RecordingActions()
+        rule.setContent { KeyboardScreen(state(), actions) }
+        rule.onNodeWithText("?123").performTouchInput {
+            down(center)
+            advanceEventTime(700)
+            up()
+        }
+        assertEquals(listOf(KeyboardPage.EMOJI), actions.pages)
+        rule.onNodeWithText("?123").performClick()
+        assertEquals(KeyboardPage.SYMBOLS, actions.pages.last())
     }
 
     @Test

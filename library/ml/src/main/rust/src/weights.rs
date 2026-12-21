@@ -195,22 +195,8 @@ pub mod graph {
     pub const GEMMA4_VISION: u32 = 22;
 
     /// The Now Playing audio fingerprinter, 415 ms of log-mel in and a 64-d embedding out. See
-    /// [`crate::nets::nnfp`].
-    ///
-    /// The next free id after Gemma 4's vision tower at 22, with 7..10 and 15 staying retired.
-    /// `maml_convert.py` has `GRAPHS["nnfp"]` at the same number.
-    ///
-    /// Ported from a **TFLite** flatbuffer rather than an ONNX export or a PyTorch checkpoint,
-    /// which is a third input kind for the converter; see `nnfp_layers` there.
-    ///
-    /// The music/not-music gate that runs in front of this on the DSP is a separate 8.2K-
-    /// parameter network. It **is** ported, as [`crate::gate`], but it holds no id here and
-    /// never will: it runs on the CPU with its 9,772 bytes of weights embedded by
-    /// `include_bytes!`, so there is no `.maml` for an id to identify. An id names a forward
-    /// pass the Vulkan runtime executes, and the gate is not one.
-    ///
-    /// So 23 has no successor reserved. 24 went to Gemma 4's audio encoder, which is the next
-    /// thing that actually needed a graph.
+    /// [`crate::nets::nnfp`]. Ported from a TFLite flatbuffer; the CPU music gate ([`crate::gate`])
+    /// embeds its weights via `include_bytes!` and holds no graph id.
     pub const NNFP: u32 = 23;
 
     /// Gemma 4's audio tower. See [`crate::nets::gemma4_audio`].
@@ -246,6 +232,17 @@ pub mod graph {
     /// `maml_convert.py` has `GRAPHS["modnet"]` at the same number; the file is
     /// produced by `scripts/ml/modnet_fold.py` rather than `maml_convert.py` directly.
     pub const MODNET: u32 = 27;
+
+    pub const ZIPFORMER_ENCODER: u32 = 28;
+    pub const ZIPFORMER_DECODER: u32 = 29;
+    pub const ZIPFORMER_JOINER: u32 = 30;
+    /// 3D-Speaker ERes2Net speaker embedding, 80-bin Kaldi fbank in, 192-d embedding out.
+    ///
+    /// The next free id after Zipformer's 28..30, with 7..10 and 15 staying retired.
+    /// `maml_convert.py` has `GRAPHS["eres2net"]` at the same number.
+    pub const ERES2NET: u32 = 31;
+    /// Silero VAD v5 (16 kHz branch, 512-sample frame + LSTM state). See [`crate::nets::silero_vad`].
+    pub const SILERO_VAD_V5: u32 = 32;
 }
 
 /// One tensor's entry in the table: where it is and what shape it is.
@@ -470,10 +467,6 @@ pub struct Offsets {
 }
 
 #[cfg(test)]
-#[path = "weights_tests.rs"]
-mod weights_tests;
-
-#[cfg(test)]
 #[path = "weights_emit_edge_tests.rs"]
 mod weights_emit_edge_tests;
 #[cfg(test)]
@@ -485,7 +478,9 @@ mod weights_graph_tests;
 #[cfg(test)]
 #[path = "weights_reader_tests.rs"]
 mod weights_reader_tests;
-
+#[cfg(test)]
+#[path = "weights_tests.rs"]
+mod weights_tests;
 include!("weights_part1.rs");
 include!("weights_part2.rs");
 include!("weights_part3.rs");

@@ -106,6 +106,40 @@ class SimProviderPass2Test {
         assertEquals("content://icc/adn", FakeIccProvider.lastQueryUri.toString())
     }
 
+    /** ICC provider serving two content-identical rows with different raw _ids (#968). */
+    class DuplicateIccProvider : ContentProvider() {
+        override fun onCreate(): Boolean = true
+        override fun query(
+            uri: Uri, projection: Array<out String>?, selection: String?,
+            selectionArgs: Array<out String>?, sortOrder: String?,
+        ): Cursor {
+            val cursor = MatrixCursor(arrayOf("name", "number", "emails", "_id"))
+            cursor.addRow(arrayOf<Any?>("Dup Person", "+14155550111", "dup@x.com", 10L))
+            cursor.addRow(arrayOf<Any?>("Dup Person", "+14155550111", "dup@x.com", 11L))
+            return cursor
+        }
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+        override fun getType(uri: Uri): String? = null
+    }
+
+    @Test
+    fun listSimContactsKeepsIdenticalRowsWithDifferentRawIds() {
+        ShadowContentResolver.registerProviderInternal("icc", DuplicateIccProvider())
+        val rows = SimContactsDataSource.listSimContacts(ctx)
+        // Per-entry semantics (#968): different raw _id means different SIM
+        // entries, even when every content field is identical. The old
+        // content-key dedup collapsed these into one.
+        assertEquals(listOf(10L, 11L), rows.map { it.id })
+        val projected = SimContactsDataSource.simContactsAsContacts(ctx)
+        assertEquals(2, projected.size)
+        assertNotEquals(projected[0].id, projected[1].id)
+        // Occurrence ids resolve back to their own backing row in cursor order.
+        assertEquals(10L, SimContactsDataSource.findBackingSimContact(ctx, projected[0])?.id)
+        assertEquals(11L, SimContactsDataSource.findBackingSimContact(ctx, projected[1])?.id)
+    }
+
     @Test
     fun listSimContactsUsesAliasColumnsWhenPrimaryMissing() {
         register(aliasColumns = true)
@@ -128,6 +162,11 @@ class SimProviderPass2Test {
         assertEquals(listOf("+14155550102"), aisha.details.phoneNumbers.map { it.number })
         assertEquals(listOf("aisha@x.com"), aisha.details.emails.map { it.address })
         assertFalse(aisha.isFavorite)
+        // #890: the projection carries the raw ICC _id so duplicated entries
+        // can be told apart in the detail view.
+        assertEquals(1L, aisha.simIndex)
+        assertEquals(2L, contacts.first { it.details.phoneNumbers.firstOrNull()?.number == "+442071234567" }.simIndex)
+        assertEquals(null, SimContactsDataSource.simContactToContact(SimContact(-1, "NoId", "+1")).simIndex)
     }
 
     @Test
@@ -167,6 +206,35 @@ class SimProviderPass2Test {
 
         val nonSim = manual.copy(accountType = "com.google")
         assertNull(SimContactsDataSource.findBackingSimContact(ctx, nonSim))
+    }
+
+    @Test
+    fun favoriteSimOverlayStoreApplyToggleRoundTrip() {
+        register()
+        val rows = SimContactsDataSource.listSimContacts(ctx)
+        val aishaRow = rows.first { it.name == "Aisha Rahman" }
+        val prefs = ContactsPrefs(ctx)
+        // No stored favourite: projection stays unfavourited (keeps
+        // simContactsAsContactsProjectsIntoUnifiedModel's assertFalse valid).
+        assertFalse(SimContactsDataSource.simContactsAsContacts(ctx).first { it.name.firstName == "Aisha" }.isFavorite)
+        prefs.setFavoriteSimContact(aishaRow, true)
+        assertTrue(prefs.isFavoriteSimContact(aishaRow))
+        val projected = SimContactsDataSource.simContactsAsContacts(ctx)
+        assertTrue(projected.first { it.name.firstName == "Aisha" }.isFavorite)
+        assertFalse(projected.first { it.name.firstName == "Bob" }.isFavorite)
+        // Toggle off removes the key again.
+        prefs.setFavoriteSimContact(aishaRow, false)
+        assertFalse(prefs.isFavoriteSimContact(aishaRow))
+        assertFalse(SimContactsDataSource.simContactsAsContacts(ctx).first { it.name.firstName == "Aisha" }.isFavorite)
+        // Keys distinguish rows by raw _id, and fall back to content without one.
+        assertNotEquals(
+            ContactsPrefs.favoriteKeyFor(aishaRow),
+            ContactsPrefs.favoriteKeyFor(aishaRow.copy(id = 99L)),
+        )
+        assertEquals(
+            ContactsPrefs.favoriteKeyFor(aishaRow.copy(id = -1L)),
+            ContactsPrefs.favoriteKeyFor(aishaRow.copy(id = -1L, name = aishaRow.name)),
+        )
     }
 
     @Test
