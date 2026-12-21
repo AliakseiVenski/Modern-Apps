@@ -158,6 +158,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     AppScaffold(
         title = stringResource(R.string.settings),
         backStack = backStack,
+        containerColor = SettingsBackground,
     ) { padding ->
         // Cap the form at a readable measure when the detail pane is wide
         // (large tablet beside the viewfinder); narrower panes pass through.

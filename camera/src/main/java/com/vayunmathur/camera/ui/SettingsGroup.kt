@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -14,9 +15,13 @@ import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.Surface
 import com.vayunmathur.library.ui.Text
 
+internal val SettingsBackground = Color(0xFF262626)
+internal val SettingsCard = Color(0xFF101010)
+
 /**
- * One group of the settings screen: a title above a rounded "plate" (a tonal container surface)
- * that holds the group's controls ([SettingsItem]s and [SettingsToggleRow]s, no dividers).
+ * One group of the settings screen: a title above a rounded "plate" (a dark card on the grey
+ * settings background) that holds the group's controls ([SettingsItem]s and [SettingsToggleRow]s,
+ * no dividers).
  */
 @Composable
 internal fun SettingsGroup(
@@ -33,7 +38,7 @@ internal fun SettingsGroup(
         )
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
+            color = SettingsCard,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(top = 1.dp, bottom = 13.dp), content = content)
