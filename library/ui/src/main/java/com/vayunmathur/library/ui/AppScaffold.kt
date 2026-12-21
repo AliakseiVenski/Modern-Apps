@@ -3,6 +3,7 @@ package com.vayunmathur.library.ui
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -93,6 +94,7 @@ fun AppScaffold(
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.background,
+    topBarColor: Color? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     refreshEnabled: Boolean = true,
@@ -110,6 +112,7 @@ fun AppScaffold(
     modifier = modifier,
     subtitle = subtitle?.let { text -> { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
     onNavigateBack = onNavigateBack,
+    topBarColor = topBarColor,
     onClose = onClose,
     navigationIcon = navigationIcon,
     alignment = alignment,
@@ -149,6 +152,7 @@ fun AppScaffold(
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.background,
+    topBarColor: Color? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     refreshEnabled: Boolean = true,
@@ -184,6 +188,7 @@ fun AppScaffold(
                 alignment = alignment,
                 size = size,
                 scrollBehavior = behavior,
+                topBarColor = topBarColor,
             )
         },
         floatingActionButton = floatingActionButton,
@@ -258,6 +263,7 @@ fun <T : NavKey> AppScaffold(
     bottomBar: @Composable () -> Unit = {},
     snackbarHost: (@Composable () -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.background,
+    topBarColor: Color? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
     refreshEnabled: Boolean = true,
@@ -268,6 +274,7 @@ fun <T : NavKey> AppScaffold(
     modifier = modifier,
     subtitle = subtitle,
     onNavigateBack = { backStack.pop() },
+    topBarColor = topBarColor,
     onClose = onClose,
     navigationIcon = navigationIcon,
     alignment = alignment,
@@ -300,7 +307,11 @@ private fun AppTopBar(
     alignment: AppBarAlignment,
     size: AppBarSize,
     scrollBehavior: TopAppBarScrollBehavior,
+    topBarColor: Color?,
 ) {
+    val colors = topBarColor?.let {
+        TopAppBarDefaults.topAppBarColors(containerColor = it, scrolledContainerColor = it)
+    } ?: TopAppBarDefaults.topAppBarColors()
     val titleAlignment = when (alignment) {
         AppBarAlignment.Start -> Alignment.Start
         AppBarAlignment.Center -> Alignment.CenterHorizontally
@@ -309,22 +320,22 @@ private fun AppTopBar(
         AppBarSize.Small -> when (alignment) {
             AppBarAlignment.Start -> TopAppBar(
                 title = title, navigationIcon = navigationIcon,
-                actions = actions, scrollBehavior = scrollBehavior,
+                actions = actions, scrollBehavior = scrollBehavior, colors = colors,
             )
             AppBarAlignment.Center -> CenterAlignedTopAppBar(
                 title = title, navigationIcon = navigationIcon,
-                actions = actions, scrollBehavior = scrollBehavior,
+                actions = actions, scrollBehavior = scrollBehavior, colors = colors,
             )
         }
         AppBarSize.MediumFlexible -> MediumFlexibleTopAppBar(
             title = title, subtitle = subtitle, navigationIcon = navigationIcon,
             actions = actions, titleHorizontalAlignment = titleAlignment,
-            scrollBehavior = scrollBehavior,
+            scrollBehavior = scrollBehavior, colors = colors,
         )
         AppBarSize.LargeFlexible -> LargeFlexibleTopAppBar(
             title = title, subtitle = subtitle, navigationIcon = navigationIcon,
             actions = actions, titleHorizontalAlignment = titleAlignment,
-            scrollBehavior = scrollBehavior,
+            scrollBehavior = scrollBehavior, colors = colors,
         )
     }
 }

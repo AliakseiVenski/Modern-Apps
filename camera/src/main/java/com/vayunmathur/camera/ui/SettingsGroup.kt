@@ -15,7 +15,7 @@ import com.vayunmathur.library.ui.MaterialTheme
 import com.vayunmathur.library.ui.Surface
 import com.vayunmathur.library.ui.Text
 
-internal val SettingsBackground = Color(0xFF262626)
+internal val SettingsBackground = Color(0xFF202020)
 internal val SettingsCard = Color(0xFF101010)
 
 /**
