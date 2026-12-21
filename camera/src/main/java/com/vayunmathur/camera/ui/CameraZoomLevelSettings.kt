@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,11 +16,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.domain.CustomZoomStops
-import com.vayunmathur.camera.platform.formatZoomLabel
 import com.vayunmathur.library.ui.AssistChip
 import com.vayunmathur.library.ui.IconClear
 import com.vayunmathur.library.ui.InputChip
 import com.vayunmathur.library.ui.Text
+import java.util.Locale
 
 /**
  * The user's own zoom levels: the "Add +" chip (asks for a ratio relative to the 1x lens) and one chip
@@ -43,9 +44,12 @@ internal fun CameraZoomLevelSettings(
                     selected = false,
                     onClick = { onStopsChange(CustomZoomStops.remove(stops, stop)) },
                     shape = SettingsChipShape,
-                    label = { Text(formatZoomLabel(stop)) },
+                    label = { Text("%.1fx".format(Locale.ROOT, stop)) },
                     trailingIcon = {
-                        IconClear(contentDescription = stringResource(R.string.settings_zoom_levels_remove))
+                        IconClear(
+                            modifier = Modifier.size(14.dp),
+                            contentDescription = stringResource(R.string.settings_zoom_levels_remove),
+                        )
                     },
                 )
             }
