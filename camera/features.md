@@ -19,6 +19,10 @@
 - Stereo audio switch in Settings (off by default): two-channel recording from the built-in microphones; it ignores the chosen input device and falls back to mono when the platform offers no stereo input. Whether the phone's two microphones really give separate channels is not verified; the `audio channels=… mics=[…]` log line shows what the take used.
 - Settings grouped into Common, Video, Photo and System, each on its own rounded tonal plate. Video stabilization (Off / OIS / EIS) works with or without Constant FPS. Manual bitrate: 5–80 Mbps at 4K, 5–30 Mbps at FHD.
 - Noise reduction for video: choose the camera's noise reduction mode (Off, Fast, High quality, Minimal, Zero shutter lag) and edge mode in Settings instead of the HAL default of the record template. Reference: the Photon Camera fork defaults video to high-quality noise reduction with fast edge.
+- Settings are grouped into Common, Video, Photo and System, each on its own rounded tonal plate. Video stabilization (Off / OIS / EIS) works with or without Constant FPS. Manual bitrate: 5–80 Mbps at 4K, 5–30 Mbps at FHD.
+- Record video on the viewfinder session; starting a take does not reopen the camera.
+- Audio codec choice in Settings: AAC (default) or Opus. The Opus-only rule (`AudioEncoderPolicy`) stays in the code but is ignored when AAC is chosen, which is the default. Needed because some phones' MediaMuxer rejects an Opus track in MP4 (Motorola Signature: `Failed to add the track to the muxer`), which left takes silent.
+- Stereo audio switch in Settings (off by default): two-channel recording from the built-in microphones; it ignores the chosen input device and falls back to mono when the platform offers no stereo input. Whether the phone's two microphones really give separate channels is not verified; the `audio channels=… mics=[…]` log line shows what the take used.
 
 ## Planned
 - Open gate aspect ratio: record the full sensor aspect (largest stream the lens offers for the chosen resolution) instead of 16:9; no 21:9.
@@ -29,18 +33,6 @@
 - Camera open: remembers the working output profile per lens and mode; rejected richer profiles are not retried every launch.
 - Duplicate lenses sharing the same physical camera are collapsed into one entry.
 - Smooth lens switching during a take: tapping a zoom stop during recording glides the ratio smoothly instead of jumping instantly between lenses.
-- Sometimes the gallery opens a produced photo as a corrupt green-striped image. Cause not known yet; revisit later.
-
-## Optional / To-verify
-- HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
-- Camera open: remembers the working output profile per lens and mode; rejected richer profiles are not retried every launch.
-- Custom zoom stops: add/remove in Settings as ratios relative to the 1x lens (e.g. .5, 1, 3).
-- Record video on the viewfinder session; starting a take does not reopen the camera.
-- Duplicate lenses sharing the same physical camera are collapsed into one entry.
-- Settings are grouped into Common, Video, Photo and System, each on its own rounded tonal plate. Video stabilization (Off / OIS / EIS) works with or without Constant FPS. Manual bitrate: 5–80 Mbps at 4K, 5–30 Mbps at FHD.
-- Audio codec choice in Settings: AAC (default) or Opus. The Opus-only rule (`AudioEncoderPolicy`) stays in the code but is ignored when AAC is chosen, which is the default. Needed because some phones' MediaMuxer rejects an Opus track in MP4 (Motorola Signature: `Failed to add the track to the muxer`), which left takes silent.
-- Stereo audio switch in Settings (off by default): two-channel recording from the built-in microphones; it ignores the chosen input device and falls back to mono when the platform offers no stereo input. Whether the phone's two microphones really give separate channels is not verified; the `audio channels=… mics=[…]` log line shows what the take used.
-- Lens switching during a take: tapping a zoom stop during recording glides the ratio smoothly instead of jumping instantly between lenses.
 - Sometimes the gallery opens a produced photo as a corrupt green-striped image. Cause not known yet; revisit later.
 
 ## Disabled
