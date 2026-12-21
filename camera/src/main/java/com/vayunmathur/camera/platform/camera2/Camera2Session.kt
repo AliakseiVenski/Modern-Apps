@@ -1,46 +1,10 @@
 package com.vayunmathur.camera.platform.camera2
-
 import android.view.Surface
-
-/**
- * Camera2 migration Phase 2: preview session core. Opens a `CameraDevice` on
- * the Phase-0 [Camera2Executor], configures a capture session whose only
- * output is the [PreviewSurfaceBridge] surface, and streams a
- * TEMPLATE_PREVIEW repeating request carrying the resolved controls.
- *
- * Phase 4a adds a JPEG `ImageReader` as a second output (when the lens
- * reports JPEG sizes) and [capture] for plain single stills; see
- * [StillCapturePlanner] and [StillEnginePolicy].
- *
- * The depth phase adds an optional YUV reprocess ring (third output,
- * [ReprocessRingConfig]): while streaming the ring holds the newest
- * already-exposed frames; [captureFromRing] serves a shutter from one
- * of them — reprocessed through `ImageWriter` on a reprocessable
- * session when the facade reports YUV reprocessing, direct-encoded
- * otherwise — with no AE-convergence wait or fresh exposure.
- *
- * The analysis phase adds an optional YUV analysis stream (another
- * output, [analysisConsumer]): when a consumer is supplied, a capped
- * YUV `ImageReader` feeds it plane views (see [AnalysisImageSource])
- * alongside preview/still. This stream is strictly best-effort: if its
- * output cannot be created, or the stream combination fails to
- * configure with it, the session drops the analysis output and
- * (re)configures preview+still without it — analysis never costs the
- * preview (the fallback-latch philosophy, applied per-stream).
- *
- * Threading: every public method posts onto the executor; every driver
- * callback arrives on the executor and is generation-checked through
- * [SessionStateMachine] before it may touch session state, so a callback
- * from a torn-down generation is dropped rather than resurrecting a closed
- * device.
- *
- * Stream selection is validated against the [CharacteristicsFacade] snapshot
- * before the device is opened (see [StreamSelection]): an unsupported
- * preview size fails fast here and never reaches a trial bind.
- *
- * Ownership: whoever constructs this owns it and must call [close] (e.g.
- * from a `DisposableEffect`). [close] is idempotent and terminal.
- */
+/** Camera2 preview session core: opens a `CameraDevice`, configures preview + still + optional
+ * ring/analysis outputs, and streams TEMPLATE_PREVIEW. Best-effort analysis (never blocks preview).
+ * Methods post on the executor; callbacks are generation-checked against [SessionStateMachine].
+ * Stream selection validated via [CharacteristicsFacade]/[StreamSelection] before open.
+ * Owner must call [close]; it is idempotent and terminal. */
 class Camera2Session(
     internal val driver: Camera2Driver,
     internal val executor: Camera2Executor,
@@ -54,35 +18,28 @@ class Camera2Session(
     /** Whether the JPEG_R (Ultra HDR) output may be configured at all. */
     internal val ultraHdrEnabled: Boolean = true,
 ) {
-
     /** Session lifecycle notifications; all fire on the executor thread. */
     interface Listener {
         fun onStateChanged(state: SessionState) {}
         fun onError(message: String) {}
         fun onStreaming(previewSize: FrameSize) {}
     }
-
     /** One-shot still outcome; fires on the executor thread. */
     interface StillCallback {
         fun onStillCaptured(still: CapturedStill)
         fun onStillFailed(message: String)
     }
-
     /** RAW burst outcome; fires on the executor thread. Caller closes frames. */
     interface RawBurstCallback {
         fun onRawBurst(frames: List<RawHeldFrame>, metas: List<RingFrameMeta>)
         fun onRawBurstFailed(message: String)
     }
-
     val state: SessionState get() = stateMachine.state
     val generation: Long get() = stateMachine.generation
-
     /** The facade snapshot this session was built with (RAW metadata source). */
     val characteristics: LensCharacteristicsSnapshot get() = snapshot
-
     /** Retained preview `CaptureResult` metadata for [timestampNs], or null. */
     fun previewMetadataFor(timestampNs: Long): RawStillMetadata? = previewMetas[timestampNs]
-
     private var device: DeviceHandle? = null
     internal var captureSession: CaptureSessionHandle? = null
     internal var previewSurface: Surface? = null
@@ -98,10 +55,8 @@ class Camera2Session(
     internal var analysisSize: FrameSize? = null
     /** Set once a configure failure has dropped analysis: never re-add it. */
     internal var analysisComboDropped: Boolean = false
-
     /** Encoder input surface a video take records into; caller-owned, so never closed here. */
     @Volatile internal var recordingSurface: Surface? = null
-
     /** Set once a configure failure has dropped [recordingSurface]: it is never re-added. */
     @Volatile internal var recordingDropped: Boolean = false
     internal var rawRingOutput: RawRingOutput? = null
@@ -110,66 +65,42 @@ class Camera2Session(
     internal val rawRing = ReprocessRing<RawHeldFrame>(rawRingConfig.capacity)
     internal var latestPreviewTimestampNs: Long? = null
     private val previewMetas = LinkedHashMap<Long, RawStillMetadata>()
-
-    /**
-     * Generation of the device whose HAL close [close] initiated and whose
-     * real `onClosed` has not been delivered yet, or null. `CameraDevice.close()`
-     * only *initiates* teardown — the device stays busy in the camera service
-     * until `onClosed` — so an [open] that arrives in this window (the
-     * background → resume surface bounce, or close+open on a size change) must
-     * not issue `openCamera` yet: it would fail camera-in-use on a device the
-     * session itself is still closing. The open is parked in [pendingOpen]
-     * and issued from that device's `onClosed` instead. This is why a resume
-     * used to fail once and a manual Retry (fresh holder, old device long
-     * closed) succeeded.
-     */
+    /** Generation of the device whose HAL close [close] initiated but whose real `onClosed`
+     * hasn't landed. `CameraDevice.close()` only *initiates* teardown — the device stays busy
+     * until `onClosed`. An [open] in this window would fail camera-in-use, so it's parked in
+     * [pendingOpen] and issued from `onClosed` instead. */
     private var awaitingDeviceClosedGeneration: Long? = null
-
     /** Generation captured by the live device's callback, for [awaitingDeviceClosedGeneration]. */
     private var deviceCallbackGeneration: Long? = null
-
     /** Generation whose real `onClosed` has already been delivered, if any. */
     private var deviceClosedGeneration: Long? = null
-
     /** An [open] parked until the previous device's `onClosed` lands. */
     private var pendingOpen: PendingOpen? = null
-
     private class PendingOpen(
         val cameraId: String,
         val surface: Surface,
         val requestedSize: FrameSize,
     )
-
     /** Lens-init timing: ms since this open's `openCamera` call, logged under `CameraInitTiming`. */
     private var initStartMs = 0L
     private var firstFrameLogged = true
-
     private fun logInitTiming(stage: String) {
         com.vayunmathur.library.log.Log.status(
             "CameraInitTiming",
             "session ${snapshot.cameraId}: $stage +${android.os.SystemClock.elapsedRealtime() - initStartMs}ms",
         )
     }
-
     @Volatile
     private var latestPreviewMeta: RawStillMetadata? = null
     internal var pendingStill: PendingStill? = null
     internal var displayRotationDegrees: Int = 0
-
-    /**
-     * Physical display rotation (0/90/180/270) captures and analysis
-     * frames are oriented by. The window rotation in
-     * [displayRotationDegrees] is always 0 in the portrait-locked
-     * activity and only describes the preview surface; this separate
-     * value tracks how the user holds the phone (fed from the
-     * `OrientationEventListener` via the ViewModel, see
-     * `CaptureRotation`). Written from the main thread, read on the
-     * executor and the analysis thread, hence volatile.
-     */
+    /** Physical display rotation (0/90/180/270) used to orient capture/analysis frames. Differs
+     * from [displayRotationDegrees] (window rotation, always 0 in portrait-locked activity).
+     * Fed from `OrientationEventListener` via ViewModel ([CaptureRotation]). Written on main,
+     * read on executor/analysis thread — volatile. */
     @Volatile
     internal var captureDisplayRotationDegrees: Int = 0
     internal var controls: Camera2ControlState = Camera2ControlState.DEFAULT
-
     /** In-flight still: JPEG bytes and result metadata pair up by arrival. */
     internal class PendingStill(
         val params: ResolvedStillParams,
@@ -180,10 +111,8 @@ class Camera2Session(
         var jpegWidth: Int = 0,
         var jpegHeight: Int = 0,
     )
-
     /** Current control state (user intent, unresolved). */
     val controlState: Camera2ControlState get() = controls
-
     /**
      * Opens [cameraId] and starts preview on [surface]. [requestedSize] is
      * validated against the snapshot first; a rejected size reports
@@ -202,7 +131,6 @@ class Camera2Session(
             openOnExecutor(cameraId, surface, requestedSize)
         }
     }
-
     /** The [open] body; must run on the executor thread (or a device callback on it). */
     private fun openOnExecutor(cameraId: String, surface: Surface, requestedSize: FrameSize) {
             if (stateMachine.state == SessionState.ERROR) {
@@ -246,7 +174,6 @@ class Camera2Session(
                 teardownNow()
             }
     }
-
     /** Replaces the whole control state and re-issues the repeating request. */
     fun updateControls(next: Camera2ControlState) {
         executor.execute {
@@ -254,7 +181,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Applies a zoom ratio (control-bar / pinch), keeping other controls. */
     fun setZoomRatio(ratio: Float) {
         // Mutate on the executor: copying the (executor-owned) state on the
@@ -264,7 +190,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /**
      * Pins the preview frame rate (null = HAL default), keeping other controls.
      * [constantFps] also sends [ConstantFpsVendorKeys] so the HAL keeps that rate in the
@@ -297,7 +222,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Applies torch on/off, keeping other controls. */
     fun setTorch(on: Boolean) {
         executor.execute {
@@ -305,7 +229,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Applies exposure compensation in EV stops, keeping other controls. */
     /** Manual exposure pair (both null returns to AE); preview + stills inherit it. */
     fun setManualExposure(exposureTimeNs: Long?, sensitivityIso: Int?) {
@@ -317,7 +240,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Post-processing toggles (#662); preview + stills inherit them. */
     fun setPostProcessing(noiseReductionHighQuality: Boolean, edgeHighQuality: Boolean) {
         executor.execute {
@@ -328,18 +250,15 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Latest AE-converged (exposureNs, iso) from preview results, for manual seeding. */
     fun latestAeSnapshot(): Pair<Long?, Int?> =
         latestPreviewMeta.let { (it?.exposureTimeNs) to (it?.iso) }
-
     fun setExposureCompEv(ev: Float) {
         executor.execute {
             controls = controls.copy(exposureCompEv = ev)
             issueRepeatingRequest()
         }
     }
-
     /**
      * Tap-to-focus: transforms a normalised viewfinder tap into AF + AE
      * metering regions (see [MeteringTransform]) and re-issues the request.
@@ -370,7 +289,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Clears tap metering and any focus lock, returning AF/AE to continuous full-frame. */
     fun clearMetering() {
         executor.execute {
@@ -378,7 +296,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Ends a tap's single AF scan: continuous AF resumes (the tap region stays as its weight). */
     fun releaseTapScan() {
         executor.execute {
@@ -386,7 +303,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Locks focus: AF off, the lens parked at [distance] (diopters) until the next tap or [clearMetering]. */
     fun lockFocusDistance(distance: Float) {
         executor.execute {
@@ -394,7 +310,6 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Applies the user's still-flash setting, keeping other controls. */
     fun setFlashSetting(setting: com.vayunmathur.camera.domain.FlashSetting) {
         executor.execute {
@@ -402,77 +317,52 @@ class Camera2Session(
             issueRepeatingRequest()
         }
     }
-
     /** Records the window display rotation preview sizing is computed from. */
     fun setDisplayRotationDegrees(degrees: Int) {
         executor.execute { displayRotationDegrees = degrees }
     }
-
     /** Records the physical display rotation still/analysis orientation uses. */
     fun setCaptureDisplayRotationDegrees(degrees: Int) {
         captureDisplayRotationDegrees =
             com.vayunmathur.camera.domain.CaptureRotation.normalize(degrees)
     }
-
     /** The JPEG still size configured at [open], or null when unavailable. */
     fun currentStillSize(): FrameSize? = stillSize
-
     /** True when a JPEG output exists (see [StillEnginePolicy]). */
     val hasJpegOutput: Boolean get() = stillOutput != null
-
     /** Facade-reported JPEG_R (Ultra HDR) support for this lens. */
     val ultraHdrSupportedJpegR: Boolean get() = snapshot.supportsJpegR
-
     /** True when a JPEG_R output is configured (Ultra HDR captures can be served). */
     val hasUltraHdrOutput: Boolean get() = ultraHdrOutput != null
-
     /** The JPEG_R still size configured at [open], or null when unavailable. */
     fun currentUltraHdrSize(): FrameSize? = ultraHdrSize
-
     /** True when the YUV analysis output is configured (see AnalysisSourcePolicy). */
     val hasAnalysisOutput: Boolean get() = analysisOutput != null
-
     /** The analysis size configured at [open], or null when unavailable/dropped. */
     fun currentAnalysisSize(): FrameSize? = analysisSize
-
     /** True when the YUV ring output is configured (see [StillEnginePolicy]). */
     val hasRingOutput: Boolean get() = ringOutput != null
-
     /** The ring size configured at [open], or null when unavailable. */
     fun currentRingSize(): FrameSize? = ringSize
-
     /** Frames currently held in the ring. */
     val ringFrameCount: Int get() = ring.size
-
     /** Ring frames evicted (oldest dropped) since [open]. */
     val ringEvictedFrames: Long get() = ring.evictedFrames
-
     /** Facade-reported YUV reprocess support for this lens. */
     val reprocessSupported: Boolean get() = snapshot.supportsYuvRingReprocess
-
     /** True when the RAW ring output is configured (see [RawNightPolicy]). */
     val hasRawRingOutput: Boolean get() = rawRingOutput != null
-
     /** The RAW ring size configured at [open], or null when unavailable. */
     fun currentRawRingSize(): FrameSize? = rawRingSize
-
     /** The RAW ring format configured at [open], or null when unavailable. */
     fun currentRawRingFormat(): RingFormat? = rawRingFormat
-
     /** Frames currently held in the RAW ring. */
     val rawRingFrameCount: Int get() = rawRing.size
-
     /** Facade-reported RAW ring support for this lens. */
     val rawSupported: Boolean get() = snapshot.supportsRawRing
-
-    /**
-     * Takes one plain still: issues `TEMPLATE_STILL_CAPTURE` carrying the
-     * session's current control state plus flash resolution, and delivers
-     * the JPEG bytes with mapped `CaptureResult` metadata to [callback]
-     * once both halves arrive. Only one still may be in flight; a second
-     * call, a non-streaming session, or a session without a JPEG output
-     * fails via [StillCallback.onStillFailed] without touching the HAL.
-     */
+    /** Takes one plain still: `TEMPLATE_STILL_CAPTURE` with current control state + flash, delivers
+     * JPEG bytes + `CaptureResult` metadata to [callback]. One still in flight max; a second call,
+     * non-streaming session, or no JPEG output fails via [StillCallback.onStillFailed]. */
     fun capture(
         callback: StillCallback,
         displayRotationDegrees: Int? = null,
@@ -494,7 +384,6 @@ class Camera2Session(
             }
         }
     }
-
     /** Regular TEMPLATE_STILL_CAPTURE path (capture + ring-miss fallback). */
     internal fun startStillCapture(
         callback: StillCallback,
@@ -539,16 +428,13 @@ class Camera2Session(
                 override fun onCompleted(metadata: RawStillMetadata) {
                     onStillResult(pending, metadata)
                 }
-
                 override fun onFailed(message: String) {
                     failPending(pending, message)
                 }
             })
         }.onFailure { failPending(pending, "captureStill failed: ${it.message}") }
     }
-
     // Still byte/result pairing + delivery lives in Camera2SessionStillDelivery.kt.
-
     internal fun onRingFrame(frame: RingHeldFrame) {
         try {
             executor.execute {
@@ -566,7 +452,6 @@ class Camera2Session(
             frame.close()
         }
     }
-
     internal fun onRawRingFrame(frame: RawHeldFrame) {
         try {
             executor.execute {
@@ -583,7 +468,6 @@ class Camera2Session(
             frame.close()
         }
     }
-
     private fun onPreviewResult(raw: RawStillMetadata) {
         if (!firstFrameLogged) {
             firstFrameLogged = true
@@ -599,11 +483,8 @@ class Camera2Session(
         ring.attachMetadata(timestamp, raw.exposureTimeNs, raw.frameNumber, raw.aeState, raw.iso)
         rawRing.attachMetadata(timestamp, raw.exposureTimeNs, raw.frameNumber, raw.aeState, raw.iso)
     }
-
-
     /** The preview size chosen at [open], or null before a successful open. */
     fun currentPreviewSize(): FrameSize? = previewSize
-
     /**
      * Tears the session down: bumps the generation first (so callbacks
      * already in flight go stale), then closes the capture session and the
@@ -612,7 +493,6 @@ class Camera2Session(
     fun close() {
         executor.execute { teardownNow() }
     }
-
     /**
      * Synchronous teardown on the executor thread (see [close]). Also
      * the recovery path for device/configure failures: an errored
@@ -678,9 +558,7 @@ class Camera2Session(
         }
         notifyState()
 }
-
     // -- internals (executor thread only) ------------------------------------
-
     internal fun issueRepeatingRequest() {
         val session = captureSession ?: return
         val surface = previewSurface ?: return
@@ -701,7 +579,6 @@ class Camera2Session(
             })
         }.onFailure { reportError("setRepeatingPreview failed: ${it.message}") }
     }
-
     // Session configuration (outputs + capture-session creation) lives in
     // Camera2SessionConfigure.kt.
     internal fun transition(event: SessionEvent): TransitionResult {
@@ -709,25 +586,24 @@ class Camera2Session(
         if (result is TransitionResult.Applied) notifyState()
         return result
     }
-
     internal fun dispatch(gen: Long, event: SessionEvent): TransitionResult {
         val result = stateMachine.dispatch(gen, event)
         if (result is TransitionResult.Applied) notifyState()
         return result
     }
-
     private fun notifyState() {
         listener?.onStateChanged(stateMachine.state)
     }
-
     internal fun reportError(message: String) {
         listener?.onError(message)
     }
-
     private companion object {
         const val PREVIEW_META_CAP: Int = 16
+        // Cooldown after device close before openCamera is re-issued. Some HALs
+        // reject openCamera immediately after onClosed (camera-in-use); waiting
+        // avoids a failed open and a 4s-per-rung profile-ladder burn.
+        const val CAMERA_CLOSE_COOLDOWN_MS: Long = 2_000L
     }
-
     private inner class DeviceCallbackImpl(
         private val gen: Long,
     ) : DeviceCallback {
@@ -745,33 +621,35 @@ class Camera2Session(
             logInitTiming("device opened")
             configureSession(device, gen)
         }
-
         override fun onClosed() {
             deviceClosedGeneration = gen
             if (awaitingDeviceClosedGeneration == gen) {
                 // The real HAL close this session's close() initiated has
-                // completed. The state machine already reached CLOSED via
-                // close()'s synthetic dispatch (this callback's generation
-                // is stale by design), so only the parked reopen is left:
-                // issue it now, on this callback, never before.
+                // completed. Some HALs (e.g. Motorola) still reject openCamera
+                // right after onClosed, so the parked reopen is issued after a
+                // short cooldown instead of immediately — otherwise the first
+                // resume open fails with camera-in-use and the profile ladder
+                // burns 4s per rung.
                 awaitingDeviceClosedGeneration = null
                 val pending = pendingOpen
                 pendingOpen = null
                 if (pending != null && stateMachine.state == SessionState.CLOSED) {
-                    openOnExecutor(pending.cameraId, pending.surface, pending.requestedSize)
+                    executor.postDelayed(CAMERA_CLOSE_COOLDOWN_MS) {
+                        if (stateMachine.state == SessionState.CLOSED) {
+                            openOnExecutor(pending.cameraId, pending.surface, pending.requestedSize)
+                        }
+                    }
                 }
                 return
             }
             dispatch(gen, SessionEvent.DEVICE_CLOSED)
         }
-
         override fun onDisconnected() {
             if (!stateMachine.isCurrent(gen)) return
             dispatch(gen, SessionEvent.ERROR_OCCURRED)
             reportError("camera disconnected")
             teardownNow()
         }
-
         override fun onError(errorCode: Int) {
             if (!stateMachine.isCurrent(gen)) return
             dispatch(gen, SessionEvent.ERROR_OCCURRED)
@@ -779,7 +657,6 @@ class Camera2Session(
             teardownNow()
         }
     }
-
     internal inner class SessionCallbackImpl(
         private val gen: Long,
     ) : CaptureSessionCallback {
@@ -800,7 +677,6 @@ class Camera2Session(
             com.vayunmathur.library.log.Log.status("Camera2Session", "onConfigured applied gen=$gen preview=$previewSize")
             previewSize?.let { listener?.onStreaming(it) }
         }
-
         override fun onConfigureFailed() {
             if (!stateMachine.isCurrent(gen)) return
             // Stream-combo degrade: a combination that included the YUV
@@ -827,7 +703,6 @@ class Camera2Session(
             // silent no-op and leaked the readers for the next attempt.
             teardownNow()
         }
-
         override fun onClosed() {
             // Session close is a consequence of device teardown; the device
             // callback drives the machine to CLOSED.

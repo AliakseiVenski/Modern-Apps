@@ -71,8 +71,10 @@
     <!-- Label above chips choosing how much video stabilization (OIS optical, EIS electronic image stabilization) is used when recording video -->
     <string name="settings_constant_fps_stabilization">Video stabilization</string>
     <!-- SettingsPage: title of the first settings group (options that apply to every mode: save folder, mirroring, location) -->
+    <!-- STRING SCREENSHOT EXCEPTION: section title rendered within the settings screen screenshot, no individual red-box needed -->
     <string name="settings_group_common">Common</string>
     <!-- SettingsPage: title of the last settings group (debug and testing options) -->
+    <!-- STRING SCREENSHOT EXCEPTION: section title rendered within the settings screen screenshot, no individual red-box needed -->
     <string name="settings_group_system">System</string>
     <!-- Stabilization chip: no stabilization at all, not even the optical one (OIS, the lens-shift stabilizer) -->
     <string name="constant_fps_stabilization_none">Off</string>
@@ -90,14 +92,17 @@
     <string name="constant_fps_key_flipped" translatable="false">Flipped</string>
     <string name="settings_constant_fps_description">Hold the frame rate in the dark by raising ISO instead of slowing the shutter</string>
     <!-- Settings toggle: freeze automatic white balance for the whole video take -->
+    <!-- STRING SCREENSHOT EXCEPTION: toggle label rendered within the settings screen screenshot, no individual red-box needed -->
     <string name="settings_awb_lock">AWB lock</string>
     <!-- Settings toggle description: what the AWB lock does -->
+    <!-- STRING SCREENSHOT EXCEPTION: toggle description rendered within the settings screen screenshot, no individual red-box needed -->
     <string name="settings_awb_lock_description">Keep white balance fixed during a recording</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
     <!-- Video frame rate in frames per second, e.g. "60 fps" -->
     <string name="video_frame_rate_fps"><xliff:g id="fps" example="60">%1$d</xliff:g> fps</string>
     <!-- Manual video bitrate value in megabits per second, e.g. "30 Mbps" -->
+    <!-- STRING SCREENSHOT EXCEPTION: format string rendered within the settings screen screenshot, no individual red-box needed -->
     <string name="video_bitrate_mbps"><xliff:g id="mbps" example="30">%1$d</xliff:g> Mbps</string>
     <!-- Video codec option label: H.264 / AVC -->
     <string name="codec_avc_label">H.264 / AVC</string>
@@ -208,6 +213,7 @@
     <string name="camera_bind_failed_message">Try again, or switch lens or mode.</string>
     <!-- Messenger note when a video recording fails to start or finalize. Recording means filming video -->
     <string name="camera_recording_failed">Recording failed — nothing was saved</string>
+    <!-- STRING SCREENSHOT EXCEPTION: empty-state label rendered within the camera screen screenshot, no individual red-box needed -->
     <string name="gallery_nothing_to_show">Nothing to show</string>
     <!-- Messenger note when taking a photo fails. "Capture" here means taking a photo, not video or screen capture -->
     <string name="camera_capture_failed">Couldn\'t take photo</string>
@@ -247,7 +253,6 @@
     <!-- Accessibility: timer control label. "Timer" here means the self-timer delay before the shutter fires, not a stopwatch -->
     <string name="a11y_timer">Timer</string>
     <!-- Accessibility: timer control label when the self-timer is off -->
-    <!-- STRING SCREENSHOT EXCEPTION: TalkBack-only SemanticsProperties.stateDescription on CameraTopBar timer control (never rendered visually and not emitted by PreviewStringCapture) -->
     <string name="a11y_timer_off">Off</string>
     <!-- Accessibility: microphone toggle label while filming, microphone is muted -->
     <string name="a11y_mic_muted">Microphone muted</string>
@@ -257,7 +262,6 @@
     <!-- STRING SCREENSHOT EXCEPTION: TalkBack-only SemanticsProperties.stateDescription on CameraTopBar toggle controls (never rendered visually and not emitted by PreviewStringCapture) -->
     <string name="a11y_on">On</string>
     <!-- Accessibility: generic toggle state label meaning a control is off/disabled -->
-    <!-- STRING SCREENSHOT EXCEPTION: TalkBack-only SemanticsProperties.stateDescription on CameraTopBar toggle controls (never rendered visually and not emitted by PreviewStringCapture) -->
     <string name="a11y_off">Off</string>
     <!-- Accessibility: label for the group of still-photo capture modes -->
     <string name="a11y_photo_modes">Photo modes</string>

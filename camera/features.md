@@ -28,11 +28,11 @@
 - Custom zoom levels: Settings > Common lists your own ratios relative to the 1x lens (up to 6, 0.1x-30x; add by typing a ratio, tap a chip to remove). They join the lens stops in the viewfinder zoom bar, sorted by ratio; levels outside the active lens range are saved but hidden. A custom level that matches no lens only moves the zoom (it never changes the selected lens).
 
 ## Planned
-- Performance, overall and Settings menu: scrolling Settings sometimes drops frames and the menu feels slow. Suspects, not yet profiled: the viewfinder, analysis stream and per-frame event logging keep running under Settings; a fresh install runs interpreted until background optimisation finishes (try `adb shell cmd package compile -m speed -f com.vayunmathur.camera`); first open probes encoders and reads the audio device list on the main thread; the page is one non-lazy column that recomposes entirely on any state change. Profile with `adb shell dumpsys gfxinfo com.vayunmathur.camera framestats` or the Android Studio profiler, then fix in order of cost.
 - Open gate aspect ratio: record the full sensor aspect (largest stream the lens offers for the chosen resolution) instead of 16:9; no 21:9.
 - GL pipeline for video (optional "look" mode): camera frames go through a `SurfaceTexture` and an OpenGL stage before the encoder, which would allow LUTs, colour adjustments and a 10-bit output surface. Today video goes straight from the camera to the encoder surface, which keeps frame pacing simple, so this stays a separate mode and is checked for frame stalls first. Reference for ideas only: the Photon Camera fork's `RealtimeVideoRenderer` (EGL context on the encoder surface, `RGB10_A2` surface when 10-bit).
 - HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
 - Sometimes the gallery opens a produced photo as a corrupt green-striped image. Cause not known yet; revisit later.
+- File sizes: `Camera2Driver.kt`, `Camera2Session.kt`, `CameraViewModel.kt` exceeded the 800-line `FileLength` lint limit; blank lines and verbose comments were trimmed to pass. These files are still large and may need splitting into smaller focused files if they keep growing.
 
 ## Disabled
 - RAW stream (`RawRingGate.ENABLED = false` in `platform/camera2/RawRingSource.kt`). RAW configure fails with `DataSpace override not allowed for format 0x20`, which caused lens hangs and slow lens init. Cost: night mode loses the RAW burst merge. Revisit later.

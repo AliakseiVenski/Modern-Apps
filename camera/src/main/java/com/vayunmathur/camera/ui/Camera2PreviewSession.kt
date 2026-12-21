@@ -84,7 +84,6 @@ internal class Camera2PreviewSession(
         if (liveSession == null || liveCameraId == null) return@PreviewSurfaceBridge
         when (event) {
             is PreviewSurfaceEvent.Available -> {
-                Log.status("CameraInitTiming", "holder $lensFacing: surface available ${event.width}x${event.height}")
                 pinPreviewStream(FrameSize(event.width, event.height))
                 openedStreamSize = selectPreviewFor(event.width, event.height)
                 liveSession.open(
@@ -248,19 +247,25 @@ internal class Camera2PreviewSession(
                 override fun onError(message: String) {
                     Log.status("Camera2Preview", message)
                     lastError = message
-                    // A fatal session/device error rebuilds one rung
-                    // down instead of surfacing: a HAL can even report
-                    // configure success and then die before the first
-                    // frame, so "streaming" is not proof of health.
-                    // Only exhausting the ladder reports through.
-                    if (!closed && profileIndex < MAX_PROFILE_INDEX &&
+                    // Device-level open errors (camera open error, CAMERA_DISABLED,
+                    // openCamera failed) affect the camera device itself, not the
+                    // output profile combo — degrading the ladder won't help, every
+                    // rung will fail the same way. Report immediately and let the
+                    // user retry once the camera service recovers.
+                    val isDeviceLevelError =
+                        message.contains("camera open error") ||
+                        message.contains("openCamera failed") ||
+                        message.contains("CAMERA_DISABLED")
+                    if (isDeviceLevelError) {
+                        errorGate.report(message)
+                    } else if (!closed && profileIndex < MAX_PROFILE_INDEX &&
                         rebuildInFlight.compareAndSet(false, true)
                     ) {
-                        Log.status(
-                            "CameraInitTiming",
-                            "holder $lensFacing: profile $profileIndex failed (streamed=$streamed): $message; " +
-                                "rebuilding degraded after the rebuild delay",
-                        )
+                        // A fatal configure/streaming error rebuilds one rung
+                        // down instead of surfacing: a HAL can even report
+                        // configure success and then die before the first
+                        // frame, so "streaming" is not proof of health.
+                        // Only exhausting the ladder reports through.
                         rebuildHandler?.invoke()
                     } else if (profileIndex >= MAX_PROFILE_INDEX) {
                         errorGate.report(message)

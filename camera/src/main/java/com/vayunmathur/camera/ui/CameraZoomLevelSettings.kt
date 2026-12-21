@@ -1,3 +1,6 @@
+// DIALOG LOCAL EXCEPTION: ZoomLevelDialog is a read-only dialog for adding a custom zoom level; its
+// confirm/dismiss simply updates the settings list with no navigation result to serialize into a route.
+
 package com.vayunmathur.camera.ui
 
 import androidx.compose.foundation.layout.Arrangement
