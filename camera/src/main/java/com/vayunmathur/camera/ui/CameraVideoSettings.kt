@@ -32,6 +32,8 @@ fun CameraVideoSettings(
     manualBitrateMbps: Map<VideoQualityTier, Int>,
     onVideoResolutionChange: (VideoQualityTier) -> Unit,
     onManualBitrateChange: (VideoQualityTier, Int?) -> Unit,
+    openGate: Boolean = false,
+    onOpenGateChange: (Boolean) -> Unit = {},
     videoFrameRate: Int,
     onVideoFrameRateChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -80,6 +82,12 @@ fun CameraVideoSettings(
                 }
             }
         }
+        SettingsToggleRow(
+            title = stringResource(R.string.settings_open_gate_ratio),
+            description = stringResource(R.string.settings_open_gate_ratio_description),
+            checked = openGate,
+            onCheckedChange = onOpenGateChange,
+        )
         SettingsItem(title = stringResource(R.string.settings_video_bitrate)) {
             val stops = ManualVideoBitrate.stopCount(videoResolution)
             val stop = ManualVideoBitrate.stopFor(videoResolution, manualBitrateMbps[videoResolution])

@@ -38,6 +38,11 @@ import com.vayunmathur.camera.platform.VideoCodec
     val qrResult: String?,
     val aspectRatio: AspectRatioOption,
     val videoResolution: com.vayunmathur.camera.domain.VideoQualityTier = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+    val videoRecordSize: com.vayunmathur.camera.platform.camera2.FrameSize =
+        com.vayunmathur.camera.platform.camera2.FrameSize(
+            com.vayunmathur.camera.domain.VideoQualityTier.UHD.width,
+            com.vayunmathur.camera.domain.VideoQualityTier.UHD.height,
+        ),
     val zoomRatio: Float,
     val mirrorFront: Boolean,
     val timerDuration: TimerDuration,
@@ -215,8 +220,9 @@ import com.vayunmathur.camera.platform.VideoCodec
             AspectRatioOption.RATIO_3_2 -> 2f / 3f
             AspectRatioOption.RATIO_1_1 -> 1f
         }
-        // Video frames are the recorded resolution's portrait ratio (recording is 16:9 at UHD/FHD).
-        isVideoType -> videoResolution.height.toFloat() / videoResolution.width
+        // Video frames are the resolved recording size's portrait ratio (16:9 by default, or the
+        // open-gate sensor aspect when that setting is on).
+        isVideoType -> videoRecordSize.height.toFloat() / videoRecordSize.width
         else -> 3f / 4f
     }
 

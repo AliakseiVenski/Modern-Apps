@@ -63,6 +63,7 @@ private fun CameraViewModel.loadCaptureSettings() {
     ds.getString("camera_video_resolution")?.let {
         runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
     }
+    ds.getString("camera_open_gate")?.let { openGateMutable.value = it.toBoolean() }
     ds.getString("camera_video_fps")?.toIntOrNull()?.takeIf { it == 30 || it == 60 }?.let {
         videoFrameRateMutable.value = it
     }
@@ -287,6 +288,11 @@ fun CameraViewModel.setConstantFpsKeyMode(key: String, mode: VendorKeyMode) {
 fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {
     videoResolutionMutable.value = tier
     viewModelScope.launch { ds.setString("camera_video_resolution", tier.name) }
+}
+
+fun CameraViewModel.setOpenGate(enabled: Boolean) {
+    openGateMutable.value = enabled
+    viewModelScope.launch { ds.setString("camera_open_gate", enabled.toString()) }
 }
 
 /** [mbps] null restores Auto for [tier]. */

@@ -27,7 +27,6 @@
     <string name="auto">تلقائي</string>
     <string name="night_2">ليلي %1$s%%</string>
     <string name="settings_save_location">حفظ الموقع</string>
-    <string name="settings_save_location_choose">اختيار مجلد</string>
     <string name="settings_save_location_reset">إعادة التعيين للافتراضي</string>
     <string name="settings_save_location_error">تعذّر استخدام هذا المجلد</string>
     <string name="mode_photo">صورة</string>

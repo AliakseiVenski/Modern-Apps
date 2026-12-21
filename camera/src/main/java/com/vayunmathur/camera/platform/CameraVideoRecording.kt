@@ -121,6 +121,8 @@ internal fun CameraViewModel.startRecording() {
     val snapshot0 = plan.snapshot
     val tier = plan.tier
     boundVideoQualityTier = tier
+    val recordSize = plan.recordSize
+    videoRecordSizeMutable.value = recordSize
     val fps = plan.fps
     if (videoFrameRateMutable.value == 60 && fps == 30) {
         com.vayunmathur.library.util.AppMessages.show(
@@ -164,8 +166,8 @@ internal fun CameraViewModel.startRecording() {
     if (startSessionRecording(plan, cacheFile, displayName, timestamp, recordingMode, audioEnabled)) return
 
     val config = CustomRecordingConfig(
-        width = tier.width,
-        height = tier.height,
+        width = recordSize.width,
+        height = recordSize.height,
         fps = fps,
         videoMime = mime,
         audioEnabled = audioEnabled,
@@ -226,9 +228,8 @@ internal fun CameraViewModel.startRecording() {
     camera2RecordingState.pendingCameraId = cameraId
     camera2RecordingState.pendingAudioEnabled = audioEnabled
     camera2RecordingState.previewStreamSize =
-        com.vayunmathur.camera.platform.camera2.FrameSize(
-            minOf(tier.width, RECORDING_PREVIEW_MAX_WIDTH),
-            minOf(tier.height, RECORDING_PREVIEW_MAX_HEIGHT),
+        com.vayunmathur.camera.platform.camera2.StreamSelection.selectRecordingPreviewSize(
+            recordSize, snapshot0,
         )
     camera2RecordingState.previewSensorOrientation = snapshot0?.sensorOrientationDegrees ?: 0
     camera2RecordingState.previewLensFacing = snapshot0?.lensFacing
@@ -236,10 +237,6 @@ internal fun CameraViewModel.startRecording() {
     camera2RecordingState.startLaunched = false
     camera2RecordingMutable.value = true
 }
-
-/** Recording preview buffer cap (the encoder, not the viewfinder, owns full tier resolution). */
-private const val RECORDING_PREVIEW_MAX_WIDTH = 1920
-private const val RECORDING_PREVIEW_MAX_HEIGHT = 1080
 
 /**
  * Registers the recording preview viewfinder's own surface (null when

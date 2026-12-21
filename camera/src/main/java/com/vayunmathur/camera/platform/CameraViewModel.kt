@@ -168,6 +168,17 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** Resolution the user picked; recording falls back down the ladder when the lens cannot stream it. */
     internal val videoResolutionMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
     val videoResolution = videoResolutionMutable.asStateFlow()
+    /** Record the full sensor aspect at the chosen resolution instead of 16:9. */
+    internal val openGateMutable = MutableStateFlow(false)
+    val openGate = openGateMutable.asStateFlow()
+    /** Resolved video record dimensions for the current lens/settings (drives viewfinder aspect). */
+    internal val videoRecordSizeMutable = MutableStateFlow(
+        com.vayunmathur.camera.platform.camera2.FrameSize(
+            com.vayunmathur.camera.domain.VideoQualityTier.UHD.width,
+            com.vayunmathur.camera.domain.VideoQualityTier.UHD.height,
+        )
+    )
+    val videoRecordSize = videoRecordSizeMutable.asStateFlow()
     /** Regular-video frame rate: 60 or 30. Falls back to 30 when the lens or encoder cannot take 60. */
     internal val videoFrameRateMutable = MutableStateFlow(30)
     val videoFrameRate = videoFrameRateMutable.asStateFlow()
@@ -598,6 +609,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
         com.vayunmathur.camera.platform.camera2.CameraPreviewTap.listener = aeSnapshotCallback
         runStartupSequence()
         startSessionRecordingSync()
+        startVideoRecordSizeSync()
     }
     // Slo-Mo probe + thumbnail loading live in CameraStartup.kt as extensions.
     // Capture settings live in CameraSettings.kt as extensions.

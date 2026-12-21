@@ -29,7 +29,6 @@
     <string name="qr_scanning_paused">QR-koodi skaneerimine on peatatud</string>
     <string name="settings_save_location">Salvesta asukoht</string>
     <string name="settings_save_location_default">DCIM/Camera</string>
-    <string name="settings_save_location_choose">Vali kaust</string>
     <string name="settings_save_location_reset">Taasta vaikimisi väärtus</string>
     <string name="settings_save_location_error">Selle kausta kasutamine ei õnnestunud</string>
     <string name="mode_cinematic">Kinemaatiline</string>

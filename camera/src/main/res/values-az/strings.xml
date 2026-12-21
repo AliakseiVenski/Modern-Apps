@@ -29,7 +29,6 @@
     <string name="night_2">Gecə %1$s%%</string>
     <string name="settings_save_location">Məkanı yadda saxla</string>
     <string name="settings_save_location_default">DCIM/Kamera</string>
-    <string name="settings_save_location_choose">Qovluq seçin</string>
     <string name="settings_save_location_reset">Standart parametrlərə qaytar</string>
     <string name="settings_save_location_error">Həmin qovluqdan istifadə etmək mümkün olmadı</string>
     <string name="mode_photo">Foto</string>

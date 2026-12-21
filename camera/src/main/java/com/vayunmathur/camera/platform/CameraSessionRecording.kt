@@ -4,8 +4,10 @@ import androidx.lifecycle.viewModelScope
 import com.vayunmathur.camera.domain.AdaptiveBitrateDecision
 import com.vayunmathur.camera.domain.LensFacing
 import com.vayunmathur.camera.domain.VideoQualityTier
+import com.vayunmathur.camera.platform.camera2.FrameSize
 import com.vayunmathur.camera.platform.camera2.LensCharacteristicsSnapshot
 import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
+import com.vayunmathur.camera.platform.camera2.StreamSelection
 import com.vayunmathur.library.log.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -29,6 +31,7 @@ internal class VideoPlan(
     val useAv1: Boolean,
     val useHevc: Boolean,
     val tier: VideoQualityTier,
+    val recordSize: FrameSize,
     val fps: Int,
     val manualMbps: Int?,
     val decision: AdaptiveBitrateDecision,
@@ -41,8 +44,8 @@ internal class VideoPlan(
         audioInput: com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection,
         audio: AudioRecordingSettings,
     ) = CustomRecordingConfig(
-        width = tier.width,
-        height = tier.height,
+        width = recordSize.width,
+        height = recordSize.height,
         fps = fps,
         videoMime = mime,
         audioCodec = audio.codec,
@@ -82,27 +85,47 @@ internal fun CameraViewModel.resolveVideoPlan(): VideoPlan {
     }
     val privateSizes = snapshot?.streamConfig
         ?.sizesFor(android.graphics.ImageFormat.PRIVATE).orEmpty()
+    val privateFrameSizes = privateSizes.map { FrameSize.from(it) }
     val ladder = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD, VideoQualityTier.HD, VideoQualityTier.SD)
     // 60 fps only when the lens pins that exact AE range and the encoder takes it at this size.
     val lensTakes60 = snapshot?.aeTargetFpsRanges?.contains(android.util.Range(60, 60)) == true
-    fun fpsFor(t: VideoQualityTier) =
+    fun fpsFor(size: FrameSize) =
         if (videoFrameRateMutable.value == 60 && lensTakes60 &&
-            CodecSupport.supportsVideoFrameRate(mime, t.width, t.height, 60)
+            CodecSupport.supportsVideoFrameRate(mime, size.width, size.height, 60)
         ) 60 else 30
-    val tier = ladder.drop(ladder.indexOf(videoResolutionMutable.value)).firstOrNull { candidate ->
-        (privateSizes.isEmpty() || privateSizes.any {
-            it.width == candidate.width && it.height == candidate.height
-        }) && CodecSupport.supportsVideoBitrate(
-            mime, candidate.width, candidate.height, fpsFor(candidate), candidate.baseBitrateBps
+    fun encoderAccepts(tier: VideoQualityTier, size: FrameSize): Boolean =
+        CodecSupport.supportsVideoBitrate(
+            mime, size.width, size.height, fpsFor(size), tier.baseBitrateBps
         )
-    } ?: VideoQualityTier.FHD
-    val fps = fpsFor(tier)
+    fun recordSizeFor(tier: VideoQualityTier): FrameSize? {
+        if (openGateMutable.value && snapshot != null) {
+            StreamSelection.selectOpenGateVideoSize(
+                tier = tier,
+                snapshot = snapshot,
+                sizes = privateFrameSizes,
+                encoderSupports = { encoderAccepts(tier, it) },
+            )?.let { return it }
+        }
+        val standard = FrameSize(tier.width, tier.height)
+        val lensTakes = privateSizes.isEmpty() || privateFrameSizes.any {
+            it.width == standard.width && it.height == standard.height
+        }
+        return standard.takeIf { lensTakes && encoderAccepts(tier, standard) }
+    }
+    val resolved = ladder.drop(ladder.indexOf(videoResolutionMutable.value)).firstNotNullOfOrNull { t ->
+        recordSizeFor(t)?.let { t to it }
+    } ?: (VideoQualityTier.FHD to FrameSize(VideoQualityTier.FHD.width, VideoQualityTier.FHD.height))
+    val tier = resolved.first
+    val recordSize = resolved.second
+    val fps = fpsFor(recordSize)
     val manualMbps = manualVideoBitrateMutable.value[tier]
     val autoDecision = computeAdaptiveBitrateDecision(tier, useAv1 = useAv1, useHevc = useHevc, fps = fps)
     val decision = manualMbps?.let {
         com.vayunmathur.camera.domain.ManualVideoBitrate.applyTo(autoDecision, it)
     } ?: autoDecision
-    return VideoPlan(mime, useAv1, useHevc, tier, fps, manualMbps, decision, facing, cameraId, snapshot)
+    return VideoPlan(
+        mime, useAv1, useHevc, tier, recordSize, fps, manualMbps, decision, facing, cameraId, snapshot,
+    )
 }
 
 /** Keeps a prepared core matching the settings while video mode with constant fps is up. */
@@ -112,7 +135,23 @@ internal fun CameraViewModel.startSessionRecordingSync() {
             cameraModeMutable.map { }, constantFpsMutable.map { }, videoResolutionMutable.map { },
             videoFrameRateMutable.map { }, bindTimeSettings.map { }, camera2RecordingMutable.map { },
             selectedLensMutable.map { }, manualVideoBitrateMutable.map { }, audioRecordingMutable.map { },
+            openGateMutable.map { },
         ).collect { reconcileSessionRecording() }
+    }
+}
+
+/** Publishes the resolved video record dimensions, which drive the video viewfinder aspect. */
+internal fun CameraViewModel.startVideoRecordSizeSync() {
+    viewModelScope.launch {
+        merge(
+            videoResolutionMutable.map { }, openGateMutable.map { },
+            videoFrameRateMutable.map { }, bindTimeSettings.map { },
+            selectedLensMutable.map { }, lensFacingMutable.map { },
+        ).collect {
+            videoRecordSizeMutable.value = withContext(Dispatchers.Default) {
+                resolveVideoPlan().recordSize
+            }
+        }
     }
 }
 

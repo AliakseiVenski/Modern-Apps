@@ -47,7 +47,6 @@
     <string name="no_app_to_add_esim">Ingen app kan lägga till detta eSIM</string>
     <string name="settings_save_location">Sparplats</string>
     <string name="settings_save_location_default">DCIM/Kamera</string>
-    <string name="settings_save_location_choose">Välj mapp</string>
     <string name="settings_save_location_reset">Återställ till standard</string>
     <string name="settings_save_location_error">Det gick inte att använda den mappen</string>
     <!-- App-owned UI strings for this app (formerly borrowed from library/ui; kept separate so this app's translations follow this app's context). -->

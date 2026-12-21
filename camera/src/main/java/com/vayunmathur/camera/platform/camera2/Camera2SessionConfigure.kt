@@ -40,22 +40,10 @@ internal fun Camera2Session.configureSession(opened: DeviceHandle, gen: Long, re
         hasAnalysisConsumer = consumer != null && !analysisComboDropped && !recordable,
         allowHighResolutionStill = highResolutionStillEnabled,
     )
-    // Second output: the JPEG still reader, when the lens reports JPEG
-    // sizes and the driver can create it. Failure degrades to
-    // preview-only (capture() then fails cleanly, policy excludes it).
-    val jpegSize = plan.jpeg
-    val output = jpegSize?.let { size ->
-        runCatching { driver.createStillOutput(size) }.getOrNull()?.also { created ->
-            created.setListener(JpegImageListener { bytes, width, height, _ ->
-                onJpegAvailable(bytes, width, height)
-            })
-        }
-    }
-    stillOutput = output
-    stillSize = if (output != null) jpegSize else null
-    // Additional output: the JPEG_R (Ultra HDR) reader, only when the
-    // facade advertises JPEG_R sizes. Failure degrades to no Ultra HDR
-    // output (captures requesting it fall back to the JPEG output).
+    // Still output reader: exactly one JPEG-class output per session. JPEG_R (Ultra HDR) when
+    // the lens advertises it; otherwise plain JPEG. Configuring JPEG and JPEG_R together makes
+    // this HAL write a corrupt primary image (green vertical stripes); JPEG_R is also the
+    // fallback for plain JPEG requests, so no second reader is needed.
     val jpegRSize = plan.jpegR
     val createdUltraHdr = jpegRSize?.let { size ->
         runCatching { driver.createUltraHdrStillOutput(size) }.getOrNull()?.also { created ->
@@ -66,6 +54,18 @@ internal fun Camera2Session.configureSession(opened: DeviceHandle, gen: Long, re
     }
     ultraHdrOutput = createdUltraHdr
     ultraHdrSize = if (createdUltraHdr != null) jpegRSize else null
+    // Plain JPEG reader, when no JPEG_R output was configured/created. Failure degrades to
+    // preview-only (capture() then fails cleanly, policy excludes it).
+    val jpegSize = if (createdUltraHdr != null) null else plan.jpeg
+    val output = jpegSize?.let { size ->
+        runCatching { driver.createStillOutput(size) }.getOrNull()?.also { created ->
+            created.setListener(JpegImageListener { bytes, width, height, _ ->
+                onJpegAvailable(bytes, width, height)
+            })
+        }
+    }
+    stillOutput = output
+    stillSize = if (output != null) jpegSize else null
     // Third output: the YUV ring, only when this session was built
     // with the ring enabled. Failure degrades to no-ring (the
     // policy then excludes the ring path, capture stays Phase 4a).

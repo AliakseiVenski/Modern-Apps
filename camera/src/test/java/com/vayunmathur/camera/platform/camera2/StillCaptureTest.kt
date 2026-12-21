@@ -456,7 +456,6 @@ class StillCaptureTest {
             assertTrue(session.ultraHdrSupportedJpegR)
             assertTrue(session.hasUltraHdrOutput)
             assertEquals(FrameSize(4000, 3000), session.currentUltraHdrSize())
-            // Both still surfaces are in the configured session.
             val callback = RecordingStillCallback()
             session.capture(callback, ultraHdrRequested = true)
             executor.drain()
@@ -498,21 +497,50 @@ class StillCaptureTest {
         }
     }
 
-    @Test fun sessionUsesJpegWhenUltraSupportedButNotRequested() {
+    @Test fun sessionUsesJpegRWhenUltraSupportedButNotRequested() {
         val executor = Camera2Executor("StillCaptureTest-ultra-not-requested")
         try {
             val handle = FakeSessionHandle()
             val jpeg = FakeStillOutput()
+            val ultra = FakeStillOutput()
             val session = streamingUltraSession(
-                executor, handle, jpeg, FakeStillOutput(), listOf(Size(4000, 3000)),
+                executor, handle, jpeg, ultra, listOf(Size(4000, 3000)),
             )
             assertTrue(session.hasUltraHdrOutput)
             val callback = RecordingStillCallback()
             session.capture(callback, ultraHdrRequested = false)
             executor.drain()
-            assertEquals(jpeg.surface, handle.stillTargets.single())
-            completeStill(executor, handle, jpeg, byteArrayOf(2))
-            assertEquals(StillOutputTag.JPEG, callback.captured.single().tag)
+            // JPEG_R is the session's only JPEG-class output, so plain requests use it too.
+            assertEquals(ultra.surface, handle.stillTargets.single())
+            completeStill(executor, handle, ultra, byteArrayOf(2))
+            assertEquals(StillOutputTag.ULTRA_HDR_JPEG_R, callback.captured.single().tag)
+            session.close()
+            executor.drain()
+        } finally {
+            executor.shutdown()
+        }
+    }
+
+    @Test fun configureCreatesOnlyJpegROutputWhenJpegRSupported() {
+        val executor = Camera2Executor("StillCaptureTest-single-still-output")
+        try {
+            val handle = FakeSessionHandle()
+            val device = FakeDevice(handle)
+            val jpeg = FakeStillOutput()
+            val ultra = FakeStillOutput()
+            val driver = FakeDriver(device, jpeg, ultra)
+            val session = Camera2Session(
+                driver, executor, snapshot(jpegRSizes = listOf(Size(4000, 3000))),
+            )
+            session.open("0", mock(Surface::class.java), FrameSize(1280, 720))
+            executor.drain()
+            assertEquals(SessionState.STREAMING, session.state)
+            // Both JPEG-class outputs together corrupt this HAL's JPEG_R primary; only
+            // JPEG_R is created, and plain JPEG is skipped.
+            assertTrue(driver.ultraSizes.isNotEmpty())
+            assertTrue(driver.stillSizes.isEmpty())
+            assertTrue(session.hasUltraHdrOutput)
+            assertTrue(session.hasJpegOutput)
             session.close()
             executor.drain()
         } finally {

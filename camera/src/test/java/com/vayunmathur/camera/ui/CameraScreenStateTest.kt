@@ -27,6 +27,8 @@ class CameraScreenStateTest {
         camera2FallbackBindKey: String? = null,
         camera2NightFallbackBindKey: String? = null,
         camera2SloMoFallbackBindKey: String? = null,
+        videoRecordSize: com.vayunmathur.camera.platform.camera2.FrameSize =
+            com.vayunmathur.camera.platform.camera2.FrameSize(3840, 2160),
     ) = CameraScreenState(
         cameraMode = mode,
         lensFacing = lensFacing,
@@ -36,6 +38,7 @@ class CameraScreenStateTest {
         flashMode = FlashMode.OFF,
         torchEnabled = false,
         videoCodec = VideoCodec.AVC,
+        videoRecordSize = videoRecordSize,
         audioInputDevice = com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection.AUTO,
         isRecording = false,
         recordingDuration = 0,
@@ -179,6 +182,14 @@ class CameraScreenStateTest {
         assertEquals(1f, state(aspectRatio = AspectRatioOption.RATIO_1_1).previewAspectRatio)
         // Video shows the recorded resolution's portrait frame (16:9 at UHD).
         assertEquals(9f / 16f, state(CameraMode.VIDEO, aspectRatio = AspectRatioOption.RATIO_16_9).previewAspectRatio)
+        // Open gate shows the full sensor frame's portrait ratio.
+        assertEquals(
+            3f / 4f,
+            state(
+                CameraMode.VIDEO,
+                videoRecordSize = com.vayunmathur.camera.platform.camera2.FrameSize(4096, 3072),
+            ).previewAspectRatio,
+        )
         // Other non-photo modes keep their native 4:3 frame.
         assertEquals(3f / 4f, state(CameraMode.PANORAMA, aspectRatio = AspectRatioOption.RATIO_16_9).previewAspectRatio)
         assertEquals(2f / 3f, state(CameraMode.PORTRAIT, aspectRatio = AspectRatioOption.RATIO_3_2).previewAspectRatio)

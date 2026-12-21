@@ -27,6 +27,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val torchEnabled by viewModel.torchEnabled.collectAsState()
     val videoCodec by viewModel.videoCodec.collectAsState()
     val videoResolution by viewModel.videoResolution.collectAsState()
+    val videoRecordSize by viewModel.videoRecordSize.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
     val isRecording by viewModel.isRecording.collectAsState()
     val recordingDuration by viewModel.recordingDurationSec.collectAsState()
@@ -91,7 +92,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val deviceRotationState = rememberSaveable { mutableIntStateOf(0) }
 
     return remember(
-        cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, audioInputDevice, mirrorFront, isRecording, recordingDuration,
+        cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, videoRecordSize, audioInputDevice, mirrorFront, isRecording, recordingDuration,
         timerCountdown, qrResult, aspectRatio, zoomRatio, timerDuration,
         isCapturing, burstActive, burstCount, focusLocked, recordingPaused, micMuted,
         videoSnapshotSupported, lastCaptureUri, gridEnabled, levelEnabled, roll,
@@ -115,6 +116,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
             torchEnabled = torchEnabled,
             videoCodec = videoCodec,
             videoResolution = videoResolution,
+            videoRecordSize = videoRecordSize,
             audioInputDevice = audioInputDevice,
             isRecording = isRecording,
             recordingDuration = recordingDuration,

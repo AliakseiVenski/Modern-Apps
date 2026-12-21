@@ -29,7 +29,6 @@
     <string name="qr_scanning_paused">二维码扫描已暂停</string>
     <string name="settings_save_location">保存位置</string>
     <string name="settings_save_location_default">DCIM/Camera</string>
-    <string name="settings_save_location_choose">选择文件夹</string>
     <string name="settings_save_location_reset">重置为默认</string>
     <string name="settings_save_location_error">无法使用该文件夹</string>
     <!-- App-owned UI strings for this app (formerly borrowed from library/ui; kept separate so this app's translations follow this app's context). -->

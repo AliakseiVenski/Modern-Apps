@@ -56,6 +56,7 @@ import com.vayunmathur.camera.data.setDebugOverlayEnabled
 import com.vayunmathur.camera.data.setVideoFrameRate
 import com.vayunmathur.camera.data.setVideoResolution
 import com.vayunmathur.camera.data.setManualVideoBitrate
+import com.vayunmathur.camera.data.setOpenGate
 import com.vayunmathur.camera.data.updateLocation
 import com.vayunmathur.library.ui.DesktopMaxWidthContainer
 import com.vayunmathur.library.ui.rememberMessenger
@@ -69,6 +70,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val videoCodec by viewModel.videoCodec.collectAsState()
     val audio by viewModel.audioRecording.collectAsState()
     val videoResolution by viewModel.videoResolution.collectAsState()
+    val openGate by viewModel.openGate.collectAsState()
     val videoFrameRate by viewModel.videoFrameRate.collectAsState()
     val debugOverlayEnabled by viewModel.debugOverlayEnabled.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
@@ -173,6 +175,8 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 manualVideoBitrate = manualVideoBitrate,
                 onVideoResolutionChange = { viewModel.setVideoResolution(it) },
                 onManualVideoBitrateChange = { tier, mbps -> viewModel.setManualVideoBitrate(tier, mbps) },
+                openGate = openGate,
+                onOpenGateChange = { viewModel.setOpenGate(it) },
                 videoFrameRate = videoFrameRate,
                 onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
                 constantFps = constantFps,
@@ -261,6 +265,8 @@ internal fun CameraSettingsContent(
     manualVideoBitrate: Map<VideoQualityTier, Int> = emptyMap(),
     onVideoResolutionChange: (VideoQualityTier) -> Unit = {},
     onManualVideoBitrateChange: (VideoQualityTier, Int?) -> Unit = { _, _ -> },
+    openGate: Boolean = false,
+    onOpenGateChange: (Boolean) -> Unit = {},
     videoFrameRate: Int = 30,
     onVideoFrameRateChange: (Int) -> Unit = {},
     constantFps: Boolean = false,
@@ -294,6 +300,8 @@ internal fun CameraSettingsContent(
             manualVideoBitrate = manualVideoBitrate,
             onVideoResolutionChange = onVideoResolutionChange,
             onManualVideoBitrateChange = onManualVideoBitrateChange,
+            openGate = openGate,
+            onOpenGateChange = onOpenGateChange,
             videoFrameRate = videoFrameRate,
             onVideoFrameRateChange = onVideoFrameRateChange,
             constantFps = constantFps,

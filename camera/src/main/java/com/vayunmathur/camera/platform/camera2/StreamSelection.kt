@@ -2,7 +2,9 @@ package com.vayunmathur.camera.platform.camera2
 
 import android.graphics.ImageFormat
 import android.util.Size
+import com.vayunmathur.camera.domain.VideoQualityTier
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Camera2 migration Phase 2: deterministic preview stream selection from the
@@ -200,6 +202,79 @@ object StreamSelection {
         } else {
             bestNative
         }
+    }
+
+    /** Widest aspect open gate accepts; 21:9 and wider streams are excluded. */
+    const val OPEN_GATE_MAX_ASPECT = 2.0f
+
+    /** Width slack over the tier's 16:9 width for open gate's native-aspect streams (4096 for UHD). */
+    const val OPEN_GATE_WIDTH_SLACK = 1.1f
+
+    /** Preview cap for recording viewfinders (1080p class). */
+    const val RECORDING_PREVIEW_MAX_WIDTH = 1920
+    const val RECORDING_PREVIEW_MAX_HEIGHT = 1080
+
+    /**
+     * The largest stream the lens offers for [tier]'s resolution class at the sensor's
+     * native aspect ratio (open gate): within 10% of the tier's width (4096 qualifies for
+     * UHD), no wider than [OPEN_GATE_MAX_ASPECT] (no 21:9), matching the active array
+     * aspect, and accepted by [encoderSupports]. Null when no such stream exists; the
+     * caller keeps the 16:9 tier size.
+     */
+    fun selectOpenGateVideoSize(
+        tier: VideoQualityTier,
+        snapshot: LensCharacteristicsSnapshot,
+        sizes: List<FrameSize>,
+        encoderSupports: (FrameSize) -> Boolean = { true },
+    ): FrameSize? {
+        val nativeAspect = nativeAspect(snapshot)
+        val maxWidth = tier.width * OPEN_GATE_WIDTH_SLACK
+        return sizes
+            .filter { size ->
+                size.width > 0 && size.height > 0 &&
+                    size.width >= size.height &&
+                    size.width <= maxWidth &&
+                    size.aspect <= OPEN_GATE_MAX_ASPECT &&
+                    abs(size.aspect - nativeAspect) <= STILL_ASPECT_TOLERANCE
+            }
+            .filter(encoderSupports)
+            .maxWithOrNull(compareBy({ it.area }, { it.width }, { it.height }))
+    }
+
+    private fun nativeAspect(snapshot: LensCharacteristicsSnapshot): Float =
+        if (snapshot.activeArrayWidth > 0 && snapshot.activeArrayHeight > 0) {
+            snapshot.activeArrayWidth.toFloat() / snapshot.activeArrayHeight.toFloat()
+        } else {
+            NATIVE_STILL_ASPECT
+        }
+
+    /**
+     * Preview stream size for a take recorded at [recordSize]: the largest supported
+     * preview size at the record's aspect within the 1080p preview cap, else an
+     * aspect-preserving capped size when the lens snapshot is unavailable or has no match.
+     */
+    fun selectRecordingPreviewSize(
+        recordSize: FrameSize,
+        snapshot: LensCharacteristicsSnapshot?,
+    ): FrameSize {
+        if (snapshot != null) {
+            val supported = supportedPreviewSizes(snapshot)
+            supported
+                .filter {
+                    it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS &&
+                        abs(it.aspect - recordSize.aspect) <= ASPECT_TOLERANCE
+                }
+                .maxWithOrNull(compareBy({ it.area }, { it.width }, { it.height }))
+                ?.let { return it }
+        }
+        val scale = minOf(
+            1f,
+            RECORDING_PREVIEW_MAX_WIDTH.toFloat() / recordSize.width,
+            RECORDING_PREVIEW_MAX_HEIGHT.toFloat() / recordSize.height,
+        )
+        val width = ((recordSize.width * scale).roundToInt() / 2) * 2
+        val height = ((recordSize.height * scale).roundToInt() / 2) * 2
+        return FrameSize(width.coerceAtLeast(2), height.coerceAtLeast(2))
     }
 
     private fun usableStillArea(size: FrameSize, targetAspect: Float): Long {

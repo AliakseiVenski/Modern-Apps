@@ -2,6 +2,7 @@ package com.vayunmathur.camera.platform.camera2
 
 import android.graphics.ImageFormat
 import android.util.Size
+import com.vayunmathur.camera.domain.VideoQualityTier
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -375,6 +376,85 @@ class StreamSelectionTest {
         assertEquals(
             FrameSize(1440, 1080),
             StreamSelection.selectJpegRSize(jpegR, includeHighResolution = false),
+        )
+    }
+
+    private fun openGateSnapshot() = CharacteristicsFacade.fromFakeMap(
+        cameraId = "0",
+        activeArrayWidth = 4000,
+        activeArrayHeight = 3000,
+        sizesByFormat = mapOf(
+            ImageFormat.PRIVATE to listOf(
+                Size(4096, 3072), Size(4000, 3000), Size(3840, 2880),
+                Size(3840, 2160), Size(3840, 1728), Size(1920, 1440),
+                Size(1920, 1080), Size(1920, 864), Size(1440, 1080),
+            ),
+        ),
+    ).snapshot
+
+    @Test fun openGatePicksLargestNativeAspectStreamPerResolutionClass() {
+        val snapshot = openGateSnapshot()
+        val sizes = listOf(
+            FrameSize(4096, 3072), FrameSize(4000, 3000), FrameSize(3840, 2880),
+            FrameSize(3840, 2160), FrameSize(3840, 1728), FrameSize(1920, 1440),
+            FrameSize(1920, 1080), FrameSize(1920, 864), FrameSize(1440, 1080),
+        )
+        // UHD accepts 4096-wide full-sensor 4:3; 16:9 and 21:9 streams lose.
+        assertEquals(
+            FrameSize(4096, 3072),
+            StreamSelection.selectOpenGateVideoSize(VideoQualityTier.UHD, snapshot, sizes),
+        )
+        // FHD stays in its width class: 1920x1440, never the UHD streams.
+        assertEquals(
+            FrameSize(1920, 1440),
+            StreamSelection.selectOpenGateVideoSize(VideoQualityTier.FHD, snapshot, sizes),
+        )
+    }
+
+    @Test fun openGateNeverSelectsTwentyOneByNineAndHonoursEncoderSupport() {
+        val wideOnly = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            activeArrayWidth = 3840,
+            activeArrayHeight = 1600,
+            sizesByFormat = mapOf(ImageFormat.PRIVATE to listOf(Size(3840, 1600), Size(1920, 800))),
+        ).snapshot
+        assertNull(
+            StreamSelection.selectOpenGateVideoSize(
+                VideoQualityTier.UHD, wideOnly, listOf(FrameSize(3840, 1600), FrameSize(1920, 800)),
+            ),
+        )
+
+        val snapshot = openGateSnapshot()
+        val sizes = listOf(FrameSize(4096, 3072), FrameSize(3840, 2880))
+        assertEquals(
+            FrameSize(3840, 2880),
+            StreamSelection.selectOpenGateVideoSize(
+                VideoQualityTier.UHD, snapshot, sizes,
+                encoderSupports = { it != FrameSize(4096, 3072) },
+            ),
+        )
+    }
+
+    @Test fun recordingPreviewKeepsRecordAspectWithinPreviewCap() {
+        val snapshot = CharacteristicsFacade.fromFakeMap(
+            cameraId = "0",
+            surfaceTextureSizes = listOf(Size(1920, 1440), Size(1920, 1080), Size(1440, 1080)),
+            sizesByFormat = mapOf(ImageFormat.PRIVATE to listOf(Size(1440, 1080))),
+        ).snapshot
+        // 4:3 take uses the largest supported 4:3 preview under the 1080p cap.
+        assertEquals(
+            FrameSize(1440, 1080),
+            StreamSelection.selectRecordingPreviewSize(FrameSize(4096, 3072), snapshot),
+        )
+        // 16:9 take keeps 1080p.
+        assertEquals(
+            FrameSize(1920, 1080),
+            StreamSelection.selectRecordingPreviewSize(FrameSize(3840, 2160), snapshot),
+        )
+        // No snapshot: aspect-preserving cap.
+        assertEquals(
+            FrameSize(1440, 1080),
+            StreamSelection.selectRecordingPreviewSize(FrameSize(4096, 3072), null),
         )
     }
 }

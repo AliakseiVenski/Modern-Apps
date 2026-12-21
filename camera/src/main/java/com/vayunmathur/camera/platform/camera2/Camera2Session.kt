@@ -331,7 +331,7 @@ class Camera2Session(
     /** The JPEG still size configured at [open], or null when unavailable. */
     fun currentStillSize(): FrameSize? = stillSize
     /** True when a JPEG output exists (see [StillEnginePolicy]). */
-    val hasJpegOutput: Boolean get() = stillOutput != null
+    val hasJpegOutput: Boolean get() = stillOutput != null || ultraHdrOutput != null
     /** Facade-reported JPEG_R (Ultra HDR) support for this lens. */
     val ultraHdrSupportedJpegR: Boolean get() = snapshot.supportsJpegR
     /** True when a JPEG_R output is configured (Ultra HDR captures can be served). */
@@ -374,7 +374,7 @@ class Camera2Session(
     ) {
         executor.execute {
             val session = captureSession
-            val output = stillOutput
+            val output = stillOutput ?: ultraHdrOutput
             when {
                 stateMachine.state != SessionState.STREAMING || session == null ->
                     callback.onStillFailed("still capture requires a streaming session")
@@ -398,7 +398,7 @@ class Camera2Session(
             callback.onStillFailed("still capture requires a streaming session")
             return
         }
-        val jpegOutput = stillOutput ?: run {
+        val jpegOutput = stillOutput ?: ultraHdrOutput ?: run {
             callback.onStillFailed("no JPEG output on this session")
             return
         }
@@ -408,8 +408,12 @@ class Camera2Session(
         }
         // JPEG_R only when requested and a JPEG_R output was configured;
         // every other case is the plain JPEG output (graceful fallback,
-        // never a failed capture because Ultra HDR was requested).
-        val tag = StillOutputRouter.select(ultraHdrRequested, ultraHdrOutput != null)
+        // never a failed capture because Ultra HDR was requested). When the
+        // session has only the JPEG_R output, its bytes serve plain requests too.
+        val tag = StillOutputRouter.select(
+            ultraHdrRequested || stillOutput == null,
+            ultraHdrOutput != null,
+        )
         val output = if (tag == StillOutputTag.ULTRA_HDR_JPEG_R) {
             ultraHdrOutput ?: jpegOutput
         } else {
