@@ -23,6 +23,7 @@
 - Record video on the viewfinder session; starting a take does not reopen the camera.
 - Audio codec choice in Settings: AAC (default) or Opus. The Opus-only rule (`AudioEncoderPolicy`) stays in the code but is ignored when AAC is chosen, which is the default. Needed because some phones' MediaMuxer rejects an Opus track in MP4 (Motorola Signature: `Failed to add the track to the muxer`), which left takes silent.
 - Stereo audio switch in Settings (off by default): two-channel recording from the built-in microphones; it ignores the chosen input device and falls back to mono when the platform offers no stereo input. Whether the phone's two microphones really give separate channels is not verified; the `audio channels=… mics=[…]` log line shows what the take used.
+- Duplicate lenses sharing the same physical camera are collapsed into one entry (`LensLabels.dedupe`).
 
 ## Planned
 - Open gate aspect ratio: record the full sensor aspect (largest stream the lens offers for the chosen resolution) instead of 16:9; no 21:9.
@@ -31,7 +32,6 @@
 - Custom zoom levels: Settings > Common lists your own ratios relative to the 1x lens (up to 6, 0.1x-30x; add by typing a ratio, tap a chip to remove). They join the lens stops in the viewfinder zoom bar, sorted by ratio; levels outside the active lens range are saved but hidden. A custom level that matches no lens only moves the zoom (it never changes the selected lens).
 - HDR (HLG10): records 10-bit HLG video with BT.2020 tags; wider dynamic range in highlights and shadows; can be turned off for standard SDR.
 - Camera open: remembers the working output profile per lens and mode; rejected richer profiles are not retried every launch.
-- Duplicate lenses sharing the same physical camera are collapsed into one entry.
 - Smooth lens switching: tapping a zoom stop (or selecting a lens) glides the ratio there (300-800 ms, smoothstep in log space, `domain/ZoomGlide`) instead of jumping, in the preview and during a take, so the camera crosses its own lens switch points smoothly. A new tap, scrub or pinch cancels the glide; persistence and the lens-stop sync run once it lands. Not yet checked on the phone for hitches at the lens switch ratios.
 - Sometimes the gallery opens a produced photo as a corrupt green-striped image. Cause not known yet; revisit later.
 
