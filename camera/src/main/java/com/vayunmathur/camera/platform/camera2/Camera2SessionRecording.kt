@@ -9,8 +9,11 @@ import android.view.Surface
  */
 
 /** Takes effect on the next [Camera2Session.open]; the caller reopens the session to apply it. */
-fun Camera2Session.setRecordingSurface(surface: Surface?) {
-    if (!recordingDropped) recordingSurface = surface
+fun Camera2Session.setRecordingSurface(surface: Surface?, idleTarget: Boolean = false) {
+    if (!recordingDropped) {
+        recordingSurface = surface
+        recordingIdleTarget = surface != null && idleTarget
+    }
 }
 
 /**

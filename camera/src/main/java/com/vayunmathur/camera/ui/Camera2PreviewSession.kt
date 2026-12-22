@@ -40,6 +40,7 @@ internal class Camera2PreviewSession(
     private val analysisConsumer: com.vayunmathur.camera.platform.camera2.AnalysisConsumer? = null,
     /** The encoder surface a new session starts out with (video mode), read at build time. */
     private val recordingSurface: () -> android.view.Surface? = { null },
+    private val recordingIdleTarget: () -> Boolean = { false },
 ) {
     val executor = Camera2Executor("Camera2Preview-${lensFacing?.name ?: "unknown"}")
 
@@ -275,7 +276,7 @@ internal class Camera2PreviewSession(
                     }
                 }
             },
-        ).also { it.setRecordingSurface(recordingSurface()) }
+        ).also { it.setRecordingSurface(recordingSurface(), recordingIdleTarget()) }
     }
 
     /** Closes the failed session and builds the next profile rung; null when exhausted/closed. */

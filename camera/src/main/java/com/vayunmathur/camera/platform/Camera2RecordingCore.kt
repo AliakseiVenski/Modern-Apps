@@ -131,6 +131,9 @@ class Camera2RecordingCore(
 
     fun preparedEncoderSurface(): Surface? = preparedEncoderSurface
 
+    /** True when the exposed surface feeds the GL look renderer's YUV ImageReader. */
+    val hasLookRenderer: Boolean get() = lookRenderer != null
+
     private fun configureVideoCodec(): MediaCodec {
         val videoFormat = MediaFormat.createVideoFormat(config.videoMime, config.width, config.height)
             .apply {
@@ -249,6 +252,7 @@ class Camera2RecordingCore(
     }
 
     fun startVideoCodec() {
+        lookRenderer?.setEncoding(true)
         videoCodec?.start()
     }
 

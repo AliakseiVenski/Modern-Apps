@@ -59,6 +59,8 @@ class Camera2Session(
     internal var analysisComboDropped: Boolean = false
     /** Encoder input surface a video take records into; caller-owned, so never closed here. */
     @Volatile internal var recordingSurface: Surface? = null
+    /** Keep [recordingSurface] in idle repeating requests too (the GL look stage drops idle frames). */
+    @Volatile internal var recordingIdleTarget: Boolean = false
     /** Set once a configure failure has dropped [recordingSurface]: it is never re-added. */
     @Volatile internal var recordingDropped: Boolean = false
     internal var rawRingOutput: RawRingOutput? = null
@@ -573,7 +575,7 @@ class Camera2Session(
         val params = Camera2Controls.resolve(controls, snapshot).copy(videoTemplate = recording != null)
         val targets = listOfNotNull(
             surface, ringOutput?.surface, rawRingOutput?.surface, analysisOutput?.surface,
-            recording.takeIf { controls.encoderActive },
+            recording.takeIf { controls.encoderActive || recordingIdleTarget },
         )
         runCatching {
             session.setRepeatingStreaming(params, targets, PreviewResultCallback { raw ->

@@ -65,6 +65,7 @@ internal fun CameraPreviewSurface(
     val constantFpsStabilization by viewModel.constantFpsStabilization.collectAsState()
     val constantFpsKeyModes by viewModel.constantFpsKeyModes.collectAsState()
     val sessionRecordingSurface by viewModel.sessionRecordingSurface.collectAsState()
+    val sessionRecordingIdleTarget by viewModel.sessionRecordingIdleTarget.collectAsState()
     val sessionRecording by viewModel.sessionRecordingActive.collectAsState()
     val lensEvOffsets by viewModel.lensEvOffsets.collectAsState()
 
@@ -175,6 +176,9 @@ internal fun CameraPreviewSurface(
                 recordingSurface = sessionRecordingSurface.takeIf {
                     state.cameraMode == com.vayunmathur.camera.platform.CameraMode.VIDEO
                 },
+                recordingIdleTarget = sessionRecordingIdleTarget &&
+                    state.cameraMode == com.vayunmathur.camera.platform.CameraMode.VIDEO &&
+                    constantFps && videoFps > 30,
                 onError = { viewModel.onCamera2PreviewFailed(camera2Id) },
                 onBindRequested = { viewModel.noteCamera2BindRequested() },
                 modifier = previewModifier,

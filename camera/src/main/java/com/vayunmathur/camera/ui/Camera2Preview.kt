@@ -93,12 +93,19 @@ internal fun Camera2Preview(
     analysisConsumer: com.vayunmathur.camera.platform.camera2.AnalysisConsumer? = null,
     /** Encoder input surface the session records into (video mode); null = a viewfinder-only session. */
     recordingSurface: android.view.Surface? = null,
+    /** Keep [recordingSurface] in idle requests too (the look ImageReader drops idle frames). */
+    recordingIdleTarget: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val latestRecordingSurface = rememberUpdatedState(recordingSurface)
+    val latestRecordingIdleTarget = rememberUpdatedState(recordingIdleTarget)
     val sessionHolder = remember(lensFacing) {
-        Camera2PreviewSession(context, lensFacing, onError, analysisConsumer) { latestRecordingSurface.value }
+        Camera2PreviewSession(
+            context, lensFacing, onError, analysisConsumer,
+            recordingSurface = { latestRecordingSurface.value },
+            recordingIdleTarget = { latestRecordingIdleTarget.value },
+        )
     }
     var session by remember(sessionHolder) { mutableStateOf<Camera2Session?>(null) }
     val rebuildScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -149,6 +156,7 @@ internal fun Camera2Preview(
         constantFpsStabilization,
         constantFpsKeyModes,
         recordingSurface,
+        recordingIdleTarget,
     ) {
         val live = session ?: return@LaunchedEffect
         // Session parameters are read at configure: the constant-fps fps, stabilization and the
@@ -169,7 +177,7 @@ internal fun Camera2Preview(
         // Controls first, then the reopen: its configure reads what this effect just set.
         live.setPreviewFps(previewFps, constantFps, constantFpsStabilization, constantFpsKeyModes)
         appliedTuning = tuning
-        val surfaceReopened = sessionHolder.applyRecordingSurface(recordingSurface)
+        val surfaceReopened = sessionHolder.applyRecordingSurface(recordingSurface, recordingIdleTarget)
         if (previous != null && previous != tuning && previewFps != null && !surfaceReopened) {
             sessionHolder.reopen()
         }

@@ -189,6 +189,7 @@ private suspend fun CameraViewModel.reconcileSessionRecording() {
     state.sessionCore = fresh
     state.sessionKey = key
     state.sessionRecordingSurface.value = fresh?.preparedEncoderSurface()
+    state.sessionRecordingIdleTarget.value = fresh?.hasLookRenderer == true
     Log.status("SessionRecording", "prepared=${fresh != null} for $key")
     previous?.let { releaseCoreLater(it) }
 }

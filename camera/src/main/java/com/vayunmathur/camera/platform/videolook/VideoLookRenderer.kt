@@ -44,6 +44,8 @@ internal class VideoLookRenderer(
     @Volatile var inputSurface: Surface? = null
         private set
 
+    @Volatile private var encoding = false
+
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -71,6 +73,10 @@ internal class VideoLookRenderer(
             return false
         }
         return true
+    }
+
+    fun setEncoding(active: Boolean) {
+        encoding = active
     }
 
     /** Renders the frames already queued, then ignores later ones. Call before signalling encoder EOS. */
@@ -137,7 +143,7 @@ internal class VideoLookRenderer(
     }
 
     private fun draw(image: Image) {
-        if (finished || released.get()) {
+        if (!encoding || finished || released.get()) {
             image.close()
             return
         }

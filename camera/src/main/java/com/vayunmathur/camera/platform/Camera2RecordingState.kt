@@ -20,6 +20,8 @@ internal class Camera2RecordingState {
     var sessionCore: Camera2RecordingCore? = null
     var sessionKey: SessionRecordingKey? = null
     val sessionRecordingSurface = MutableStateFlow<android.view.Surface?>(null)
+    /** True when [sessionRecordingSurface] is the look renderer's ImageReader (kept in idle requests). */
+    val sessionRecordingIdleTarget = MutableStateFlow(false)
 
     /** True while a take records through the viewfinder session (the viewfinder stays the live one). */
     val sessionRecordingActive = MutableStateFlow(false)

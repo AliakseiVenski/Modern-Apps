@@ -198,6 +198,7 @@ internal fun Camera2Session.createCaptureSessionWithAnalysisFallback(opened: Dev
 internal fun Camera2Session.dropRecordingSurface() {
     recordingDropped = true
     recordingSurface = null
+    recordingIdleTarget = false
 }
 
 /** Drops the analysis output (combo degrade); preview/still keep serving. */
