@@ -1,10 +1,6 @@
 package com.vayunmathur.camera.ui
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,9 +13,7 @@ import com.vayunmathur.library.ui.AppScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,7 +28,6 @@ import com.vayunmathur.camera.platform.AudioRecordingSettings
 import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
-import com.vayunmathur.camera.data.SafDocuments
 import com.vayunmathur.camera.data.SaveTarget
 import com.vayunmathur.camera.data.clearSaveTreeUri
 import com.vayunmathur.camera.data.setAudioInputDevice
@@ -43,7 +36,6 @@ import com.vayunmathur.camera.data.setLocationEnabled
 import com.vayunmathur.camera.data.setMirrorFront
 import com.vayunmathur.camera.data.setMotionPhotoDuration
 import com.vayunmathur.camera.data.setNoiseReductionEnabled
-import com.vayunmathur.camera.data.setSaveTreeUri
 import com.vayunmathur.camera.data.setPhotoFormat
 import com.vayunmathur.camera.data.setVideoCodec
 import com.vayunmathur.camera.data.setAwbLock
@@ -57,6 +49,11 @@ import com.vayunmathur.camera.data.setVideoFrameRate
 import com.vayunmathur.camera.data.setVideoResolution
 import com.vayunmathur.camera.data.setManualVideoBitrate
 import com.vayunmathur.camera.data.setOpenGate
+import com.vayunmathur.camera.data.setLensEvOffsets
+import com.vayunmathur.camera.data.setVideoLook
+import com.vayunmathur.camera.data.setVideoLookEnabled
+import com.vayunmathur.camera.domain.LensEvOffsets
+import com.vayunmathur.camera.domain.VideoLook
 import com.vayunmathur.camera.data.updateLocation
 import com.vayunmathur.library.ui.DesktopMaxWidthContainer
 import com.vayunmathur.library.ui.rememberMessenger
@@ -86,26 +83,11 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
     val motionPhotoDuration by viewModel.motionPhotoDuration.collectAsState()
     val saveTarget by viewModel.saveTarget.collectAsState()
     val customZoomStops by viewModel.customZoomStops.collectAsState()
+    val videoLookEnabled by viewModel.videoLookEnabled.collectAsState()
+    val videoLook by viewModel.videoLook.collectAsState()
+    val lensEvOffsets by viewModel.lensEvOffsets.collectAsState()
     val context = LocalContext.current
-    // Physical input devices, refreshed when devices connect/disconnect.
-    var audioDeviceOptions by remember {
-        mutableStateOf(com.vayunmathur.camera.platform.camera2.AudioInputDevices.options(context))
-    }
-    androidx.compose.runtime.DisposableEffect(context) {
-        val audioManager = context.getSystemService(android.media.AudioManager::class.java)
-        val callback = object : android.media.AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) {
-                audioDeviceOptions =
-                    com.vayunmathur.camera.platform.camera2.AudioInputDevices.options(context)
-            }
-            override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) {
-                audioDeviceOptions =
-                    com.vayunmathur.camera.platform.camera2.AudioInputDevices.options(context)
-            }
-        }
-        audioManager?.registerAudioDeviceCallback(callback, null)
-        onDispose { audioManager?.unregisterAudioDeviceCallback(callback) }
-    }
+    val audioDeviceOptions = rememberAudioDeviceOptions(context)
     // Effective picker selection: a disconnected chosen device selects no row.
     val effectiveAudioDevice = remember(audioDeviceOptions, audioInputDevice) {
         com.vayunmathur.camera.platform.camera2.AudioInputDevicePolicy.resolve(
@@ -114,7 +96,6 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
         )
     }
     val messenger = rememberMessenger()
-    val saveLocationError = stringResource(R.string.settings_save_location_error)
     // Bind-time settings (codec/audio/mirror) changed mid-recording are persisted
     // by their setters but deferred by the ViewModel until the recording stops;
     // say so instead of letting the user believe the take switched — or died.
@@ -138,26 +119,7 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
         onDispose { viewModel.foregroundRoute = "camera" }
     }
 
-    // ACTION_OPEN_DOCUMENT_TREE via a hand-built intent: the stock
-    // OpenDocumentTree contract doesn't set FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
-    // which we need to keep the folder across restarts.
-    val folderPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val treeUri: Uri? = result.data?.data
-        if (result.resultCode == android.app.Activity.RESULT_OK && treeUri != null) {
-            // Take only the modes the picker actually granted (an ungranted
-            // mode throws and the pick is dropped), on the URI as returned;
-            // setSaveTreeUri stores its tree form.
-            val rw = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            val modeFlags = (result.data?.flags?.and(rw) ?: 0).takeIf { it != 0 } ?: rw
-            if (SafDocuments.takePersistablePermission(context.contentResolver, treeUri, modeFlags)) {
-                viewModel.setSaveTreeUri(treeUri)
-            } else {
-                messenger.show(saveLocationError)
-            }
-        }
-    }
+    val chooseFolder = rememberSaveFolderPicker(viewModel)
 
     AppScaffold(
         title = stringResource(R.string.settings),
@@ -197,23 +159,16 @@ fun <T : NavKey> SettingsPage(backStack: NavBackStack<T>, viewModel: CameraViewM
                 edgeSharpeningEnabled = edgeSharpeningEnabled,
                 motionPhotoDuration = motionPhotoDuration,
                 locationEnabled = locationEnabled,
-                onChooseFolder = {
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
-                        addFlags(
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
-                                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
-                                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
-                        )
-                    }
-                    runCatching { folderPicker.launch(intent) }
-                        .onFailure {
-                            messenger.show(saveLocationError)
-                        }
-                },
+                onChooseFolder = chooseFolder,
                 onResetSaveLocation = { viewModel.clearSaveTreeUri() },
                 customZoomStops = customZoomStops,
                 onCustomZoomStopsChange = { viewModel.setCustomZoomStops(it) },
+                videoLookEnabled = videoLookEnabled,
+                onVideoLookEnabledChange = { viewModel.setVideoLookEnabled(it) },
+                videoLook = videoLook,
+                onVideoLookChange = { viewModel.setVideoLook(it) },
+                lensEvOffsets = lensEvOffsets,
+                onLensEvOffsetsChange = { viewModel.setLensEvOffsets(it) },
                 onVideoCodecChange = { viewModel.setVideoCodec(it); noteIfDeferred() },
                 audio = audio,
                 onAudioChange = { viewModel.setAudioRecording(it) },
@@ -288,6 +243,12 @@ internal fun CameraSettingsContent(
     onLocationEnabledChange: (Boolean) -> Unit,
     customZoomStops: List<Float> = emptyList(),
     onCustomZoomStopsChange: (List<Float>) -> Unit = {},
+    videoLookEnabled: Boolean = false,
+    onVideoLookEnabledChange: (Boolean) -> Unit = {},
+    videoLook: VideoLook = VideoLook.NONE,
+    onVideoLookChange: (VideoLook) -> Unit = {},
+    lensEvOffsets: LensEvOffsets = LensEvOffsets.NONE,
+    onLensEvOffsetsChange: (LensEvOffsets) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -318,6 +279,12 @@ internal fun CameraSettingsContent(
             audio = audio,
             onAudioChange = onAudioChange,
         )
+        CameraVideoLookGroup(
+            enabled = videoLookEnabled,
+            onEnabledChange = onVideoLookEnabledChange,
+            look = videoLook,
+            onLookChange = onVideoLookChange,
+        )
         CameraPhotoGroup(
             photoFormat = photoFormat,
             onPhotoFormatChange = onPhotoFormatChange,
@@ -338,6 +305,8 @@ internal fun CameraSettingsContent(
             onLocationEnabledChange = onLocationEnabledChange,
             customZoomStops = customZoomStops,
             onCustomZoomStopsChange = onCustomZoomStopsChange,
+            lensEvOffsets = lensEvOffsets,
+            onLensEvOffsetsChange = onLensEvOffsetsChange,
         )
         CameraSystemGroup(
             debugOverlayEnabled = debugOverlayEnabled,

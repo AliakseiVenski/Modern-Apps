@@ -134,6 +134,7 @@ class Camera2VideoRecordingEngine(
     private val displayRotationDegrees: () -> Int = { 0 },
     private val wearPreviewTapProvider: () -> ((com.vayunmathur.camera.platform.camera2.AnalysisFrame) -> Unit)? = { null },
     private val resultCallback: CameraCaptureSession.CaptureCallback? = null,
+    private val look: (() -> com.vayunmathur.camera.domain.VideoLook)? = null,
 ) : VideoRecordingEngine {
     private var cameraThread: HandlerThread? = null
     private var cameraHandler: Handler? = null
@@ -168,6 +169,7 @@ class Camera2VideoRecordingEngine(
         audioInputDevices = {
             com.vayunmathur.camera.platform.camera2.AudioInputDevices.enumerateInfos(context)
         },
+        look = look,
     )
 
     @Volatile private var running = false

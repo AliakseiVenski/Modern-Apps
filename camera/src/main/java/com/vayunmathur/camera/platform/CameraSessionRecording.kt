@@ -55,7 +55,11 @@ internal class VideoPlan(
 }
 
 /** The settings a prepared core was built for; a change prepares a new core. */
-internal data class SessionRecordingKey(val config: CustomRecordingConfig, val bitrateBps: Int)
+internal data class SessionRecordingKey(
+    val config: CustomRecordingConfig,
+    val bitrateBps: Int,
+    val lookEnabled: Boolean,
+)
 
 internal fun CameraViewModel.resolveVideoPlan(): VideoPlan {
     // Codec choice from the bind-time settings snapshot, probed against the
@@ -135,7 +139,7 @@ internal fun CameraViewModel.startSessionRecordingSync() {
             cameraModeMutable.map { }, constantFpsMutable.map { }, videoResolutionMutable.map { },
             videoFrameRateMutable.map { }, bindTimeSettings.map { }, camera2RecordingMutable.map { },
             selectedLensMutable.map { }, manualVideoBitrateMutable.map { }, audioRecordingMutable.map { },
-            openGateMutable.map { },
+            openGateMutable.map { }, videoLookEnabledMutable.map { },
         ).collect { reconcileSessionRecording() }
     }
 }
@@ -163,7 +167,11 @@ private suspend fun CameraViewModel.reconcileSessionRecording() {
     val plan = if (wanted) withContext(Dispatchers.Default) { resolveVideoPlan() } else null
     val key = plan?.takeIf { it.cameraId != null }
         ?.let {
-            SessionRecordingKey(it.coreConfig(audioInput, audioRecordingMutable.value), it.decision.bitrateBps)
+            SessionRecordingKey(
+                it.coreConfig(audioInput, audioRecordingMutable.value),
+                it.decision.bitrateBps,
+                videoLookEnabledMutable.value,
+            )
         }
     if (key == state.sessionKey && (key == null || state.sessionCore != null)) return
     val previous = state.sessionCore
@@ -174,6 +182,7 @@ private suspend fun CameraViewModel.reconcileSessionRecording() {
                 { it.bitrateBps },
                 RecordingSessionOwnership.EXTERNALLY_OWNED,
                 { com.vayunmathur.camera.platform.camera2.AudioInputDevices.enumerateInfos(app) },
+                videoLookSource(it.lookEnabled),
             ).also { core -> if (core.prepareEncoderSurface() == null) core.release() }
         }
     }?.takeIf { it.preparedEncoderSurface() != null }
@@ -196,6 +205,10 @@ private fun CameraViewModel.releaseCoreLater(core: Camera2RecordingCore) {
 }
 
 private const val RELEASE_DELAY_MS = 3_000L
+
+/** The live look for a new core, or null (no GL stage) while the look switch is off. */
+internal fun CameraViewModel.videoLookSource(enabled: Boolean): (() -> com.vayunmathur.camera.domain.VideoLook)? =
+    if (enabled) ({ videoLookMutable.value }) else null
 
 /**
  * Starts a take on the viewfinder session when it was configured with the prepared core's encoder

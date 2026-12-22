@@ -193,8 +193,11 @@ internal fun CameraViewModel.startRecording() {
         lockFocusDistance = lastFocusedDistance.takeIf { focusLockedMutable.value },
         // The EV slider only reached the viewfinder session; the take's own request needs it too.
         exposureCompEv = snapshot0?.exposureCompensationEvRange?.let { range ->
-            val value = exposureCompensationMutable.value
-            if (value >= 0f) value * range.upper else -value * range.lower
+            totalExposureEv(
+                exposureCompensationMutable.value,
+                effectiveZoomRatioForMode(recordingMode, zoomRatioMutable.value),
+                range = range.lower..range.upper,
+            )
         } ?: 0f,
         awbLock = awbLockMutable.value,
     )
@@ -209,6 +212,7 @@ internal fun CameraViewModel.startRecording() {
         displayRotationDegrees = { captureDisplayRotationDegrees },
         wearPreviewTapProvider = { wearPreviewTap },
         resultCallback = aeSnapshotCallback,
+        look = videoLookSource(videoLookEnabledMutable.value),
     )
     // Tear down any prior preview/capture state BEFORE populating
     // camera2RecordingState: teardownSession() stops an existing engine

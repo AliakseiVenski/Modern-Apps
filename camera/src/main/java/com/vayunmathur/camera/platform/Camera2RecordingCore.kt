@@ -10,12 +10,14 @@ import android.media.MediaMuxer
 import android.media.MediaRecorder
 import android.os.Bundle
 import android.view.Surface
+import com.vayunmathur.camera.domain.VideoLook
 import com.vayunmathur.camera.platform.camera2.AudioEncoderPolicy
 import com.vayunmathur.camera.platform.camera2.EncoderSurfaceHandoff
 import com.vayunmathur.camera.platform.camera2.MuxerStartPolicy
 import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
 import com.vayunmathur.camera.platform.camera2.SharedRecordingCoreLifecycle
 import com.vayunmathur.camera.platform.camera2.toRaw
+import com.vayunmathur.camera.platform.videolook.VideoLookRenderer
 import com.vayunmathur.library.log.Log
 import java.io.File
 import java.nio.ByteBuffer
@@ -41,6 +43,8 @@ class Camera2RecordingCore(
     ownership: RecordingSessionOwnership = RecordingSessionOwnership.ENGINE_OWNED,
     /** Live input-device list for [config]'s preferred-device choice (engine-supplied). */
     private val audioInputDevices: () -> List<android.media.AudioDeviceInfo> = { emptyList() },
+    /** Non-null routes the camera through the GL look stage, which reads this per frame. */
+    private val look: (() -> VideoLook)? = null,
 ) {
     val lifecycle = SharedRecordingCoreLifecycle(ownership)
     private val encoderHandoff = EncoderSurfaceHandoff()
@@ -51,6 +55,8 @@ class Camera2RecordingCore(
     private val audioSampleBytes = java.util.concurrent.atomic.AtomicLong(0L)
 
     private var preparedEncoderSurface: Surface? = null
+    private var codecInputSurface: Surface? = null
+    private var lookRenderer: VideoLookRenderer? = null
     private var videoCodec: MediaCodec? = null
     private var audioCodec: MediaCodec? = null
     private var audioRecord: AudioRecord? = null
@@ -107,7 +113,12 @@ class Camera2RecordingCore(
         preparedEncoderSurface?.let { return it }
         return try {
             val codec = videoCodec ?: configureVideoCodec()
-            val surface = codec.createInputSurface()
+            val codecSurface = codec.createInputSurface()
+            codecInputSurface = codecSurface
+            val renderer = look?.let { VideoLookRenderer(config.width, config.height, codecSurface, it) }
+                ?.takeIf { it.start() }
+            lookRenderer = renderer
+            val surface = renderer?.inputSurface ?: codecSurface
             encoderHandoff.markSurfaceExposed()
             lifecycle.markSurfacePrepared()
             preparedEncoderSurface = surface
@@ -138,6 +149,12 @@ class Camera2RecordingCore(
                     setInteger(MediaFormat.KEY_CAPTURE_RATE, config.captureFps)
                 }
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, config.iFrameIntervalSec)
+                if (look != null) {
+                    // GL output is plain RGB; without these the encoder picks its own matrix and shifts colours.
+                    setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709)
+                    setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO)
+                    setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
+                }
             }
         val configured = MediaCodec.createEncoderByType(config.videoMime).apply {
             configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
@@ -517,6 +534,7 @@ class Camera2RecordingCore(
     }
 
     fun signalVideoEos() {
+        lookRenderer?.finish()
         try {
             videoCodec?.signalEndOfInputStream()
             encoderHandoff.markEosSignalled()
@@ -586,6 +604,8 @@ class Camera2RecordingCore(
                 Log.dev("Camera2Recorder", "audioThread.join interrupted on release", e)
             }
         }
+        lookRenderer?.release()
+        lookRenderer = null
         releaseMediaResource("audioRecord") { audioRecord?.release() }
         releaseMediaResource("audioCodec.stop") { audioCodec?.stop() }
         releaseMediaResource("audioCodec.release") { audioCodec?.release() }
@@ -594,6 +614,8 @@ class Camera2RecordingCore(
         releaseMediaResource("muxer.release") { muxer?.release() }
         releaseMediaResource("preparedEncoderSurface.release") { preparedEncoderSurface?.release() }
         preparedEncoderSurface = null
+        releaseMediaResource("codecInputSurface.release") { codecInputSurface?.release() }
+        codecInputSurface = null
         encoderHandoff.markReleased()
         lifecycle.markReleased()
         audioRecord = null

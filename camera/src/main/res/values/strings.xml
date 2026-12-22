@@ -101,6 +101,34 @@
     <string name="settings_awb_lock">AWB lock</string>
     <!-- Settings toggle description: what the AWB lock does -->
     <string name="settings_awb_lock_description">Keep white balance fixed during a recording</string>
+    <!-- Settings section: exposure compensation in EV added for each lens on top of the viewfinder exposure slider -->
+    <string name="settings_lens_exposure">Exposure offset per lens (EV)</string>
+    <!-- Lens exposure row label: the ultra-wide lens -->
+    <string name="lens_exposure_wide">Ultra-wide</string>
+    <!-- Lens exposure row label: the main lens at 1x zoom -->
+    <string name="lens_exposure_main">Main 1x</string>
+    <!-- Lens exposure row label: the telephoto lens at 3x zoom -->
+    <string name="lens_exposure_tele">Tele 3x</string>
+    <!-- Settings group title: colour adjustments baked into recorded video -->
+    <string name="settings_video_look">Video look</string>
+    <!-- Settings toggle: master switch of the GL colour pipeline for video recording -->
+    <string name="settings_video_look_enabled">Look pipeline</string>
+    <!-- Settings toggle description: what the look pipeline does and costs -->
+    <string name="settings_video_look_enabled_description">Apply the adjustments below to every recorded frame. Not shown in the viewfinder. Uses more GPU and battery</string>
+    <!-- Video look slider: brightness in EV steps -->
+    <string name="look_exposure">Exposure</string>
+    <!-- Video look slider: difference between darks and brights -->
+    <string name="look_contrast">Contrast</string>
+    <!-- Video look slider: colour intensity -->
+    <string name="look_saturation">Saturation</string>
+    <!-- Video look slider: colour temperature, warmer or cooler -->
+    <string name="look_temperature">Temperature</string>
+    <!-- Video look slider: green to magenta colour cast -->
+    <string name="look_tint">Tint</string>
+    <!-- Video look slider: darkened image corners -->
+    <string name="look_vignette">Vignette</string>
+    <!-- Video look button: set every adjustment back to neutral -->
+    <string name="look_reset">Reset adjustments</string>
     <string name="settings_debug_overlay">Debug overlay</string>
     <string name="settings_debug_overlay_description">Show live fps, shutter, ISO, focal length, resolution, codec and bitrate over the viewfinder</string>
     <!-- Video frame rate in frames per second, e.g. "60 fps" -->

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.data.SaveTarget
+import com.vayunmathur.camera.domain.LensEvOffsets
 
 /** The "Common" group: where files are saved plus the options that apply to every mode. */
 @Composable
@@ -17,6 +18,8 @@ internal fun CameraCommonSettings(
     onLocationEnabledChange: (Boolean) -> Unit,
     customZoomStops: List<Float>,
     onCustomZoomStopsChange: (List<Float>) -> Unit,
+    lensEvOffsets: LensEvOffsets,
+    onLensEvOffsetsChange: (LensEvOffsets) -> Unit,
 ) {
     SettingsGroup(title = stringResource(R.string.settings_group_common)) {
         SaveLocationSection(
@@ -25,6 +28,7 @@ internal fun CameraCommonSettings(
             onReset = onResetSaveLocation,
         )
         CameraZoomLevelSettings(stops = customZoomStops, onStopsChange = onCustomZoomStopsChange)
+        CameraLensExposureSettings(offsets = lensEvOffsets, onOffsetsChange = onLensEvOffsetsChange)
         SettingsToggleRow(
             title = stringResource(R.string.settings_mirror_front),
             description = stringResource(R.string.settings_mirror_front_description),

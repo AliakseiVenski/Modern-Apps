@@ -1,5 +1,6 @@
 package com.vayunmathur.camera.platform
 
+import com.vayunmathur.camera.domain.LensEvOffsets
 import com.vayunmathur.camera.domain.ZoomGlide
 import com.vayunmathur.camera.platform.camera2.Camera2Session
 import com.vayunmathur.library.log.Log
@@ -255,15 +256,26 @@ fun CameraViewModel.enableTorch(enabled: Boolean) {
 
 fun CameraViewModel.applyExposureCompensation(value: Float) {
     val session = activeCamera2Session ?: return
-    // The slider is normalized to -1..1; scale each half against its own
-    // end of the lens's EV range (as the CameraX index path did).
-    val range = session.characteristics.exposureCompensationEvRange
-    val ev = if (range != null) {
-        if (value >= 0f) value * range.upper else -value * range.lower
+    val range = session.characteristics.exposureCompensationEvRange?.let { it.lower..it.upper }
+    session.setExposureCompEv(totalExposureEv(value, zoomRatioMutable.value, range = range))
+}
+
+/**
+ * The EV sent to the HAL: the slider (normalized to -1..1; each half scales against its own end of
+ * the lens's EV range, as the CameraX index path did) plus the per-lens offset at [zoom], held in range.
+ */
+internal fun CameraViewModel.totalExposureEv(
+    slider: Float,
+    zoom: Float,
+    offsets: LensEvOffsets = lensEvOffsetsMutable.value,
+    range: ClosedFloatingPointRange<Float>? = exposureCompRangeMutable.value?.let { it.start..it.endInclusive },
+): Float {
+    val sliderEv = if (range != null) {
+        if (slider >= 0f) slider * range.endInclusive else -slider * range.start
     } else {
-        value * 2f
+        slider * 2f
     }
-    session.setExposureCompEv(ev)
+    return offsets.totalEv(sliderEv, zoom, lastZoomMin, range)
 }
 
 /**

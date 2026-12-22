@@ -11,6 +11,8 @@ import com.vayunmathur.camera.platform.AspectRatioOption
 import com.vayunmathur.camera.platform.camera2.AudioInputDeviceSelection
 import com.vayunmathur.camera.domain.CustomZoomStops
 import com.vayunmathur.camera.domain.ManualVideoBitrate
+import com.vayunmathur.camera.domain.LensEvOffsets
+import com.vayunmathur.camera.domain.VideoLook
 import com.vayunmathur.camera.platform.updateZoomLevels
 import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 import com.vayunmathur.camera.platform.camera2.ConstantFpsVendorKeys
@@ -64,6 +66,9 @@ private fun CameraViewModel.loadCaptureSettings() {
         runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
     }
     ds.getString("camera_open_gate")?.let { openGateMutable.value = it.toBoolean() }
+    ds.getString("camera_video_look_enabled")?.let { videoLookEnabledMutable.value = it.toBoolean() }
+    videoLookMutable.value = VideoLook.decode(ds.getString("camera_video_look"))
+    lensEvOffsetsMutable.value = LensEvOffsets.decode(ds.getString("camera_lens_ev_offsets"))
     ds.getString("camera_video_fps")?.toIntOrNull()?.takeIf { it == 30 || it == 60 }?.let {
         videoFrameRateMutable.value = it
     }
@@ -240,6 +245,21 @@ fun CameraViewModel.setAudioRecording(settings: AudioRecordingSettings) {
         ds.setString("camera_audio_codec", settings.codec.name)
         ds.setString("camera_audio_stereo", settings.stereo.toString())
     }
+}
+
+fun CameraViewModel.setVideoLookEnabled(enabled: Boolean) {
+    videoLookEnabledMutable.value = enabled
+    viewModelScope.launch { ds.setString("camera_video_look_enabled", enabled.toString()) }
+}
+
+fun CameraViewModel.setVideoLook(look: VideoLook) {
+    videoLookMutable.value = look
+    viewModelScope.launch { ds.setString("camera_video_look", look.encode()) }
+}
+
+fun CameraViewModel.setLensEvOffsets(offsets: LensEvOffsets) {
+    lensEvOffsetsMutable.value = offsets
+    viewModelScope.launch { ds.setString("camera_lens_ev_offsets", offsets.encode()) }
 }
 
 fun CameraViewModel.setVideoCodec(codec: VideoCodec) {

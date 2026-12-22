@@ -65,6 +65,7 @@ internal fun CameraPreviewSurface(
     val constantFpsKeyModes by viewModel.constantFpsKeyModes.collectAsState()
     val sessionRecordingSurface by viewModel.sessionRecordingSurface.collectAsState()
     val sessionRecording by viewModel.sessionRecordingActive.collectAsState()
+    val lensEvOffsets by viewModel.lensEvOffsets.collectAsState()
 
     if (
         !sessionRecording &&
@@ -149,7 +150,7 @@ internal fun CameraPreviewSurface(
                 lensFacing = state.selectedLens?.facing,
                 zoomRatio = state.zoomRatio,
                 torchOn = state.torchEnabled,
-                exposureCompEv = state.exposureComp,
+                exposureCompEv = viewModel.totalExposureEv(state.exposureComp, state.zoomRatio, lensEvOffsets),
                 previewFps = videoFps.takeIf { state.cameraMode == com.vayunmathur.camera.platform.CameraMode.VIDEO },
                 constantFps = constantFps,
                 constantFpsStabilization = constantFpsStabilization,

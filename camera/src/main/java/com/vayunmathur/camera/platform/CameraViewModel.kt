@@ -165,6 +165,11 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     val videoCodec = videoCodecMutable.asStateFlow()
     internal val audioRecordingMutable = MutableStateFlow(AudioRecordingSettings())
     val audioRecording = audioRecordingMutable.asStateFlow()
+    /** Master switch of the GL look stage; off records straight from the camera to the encoder. */
+    internal val videoLookEnabledMutable = MutableStateFlow(false)
+    val videoLookEnabled = videoLookEnabledMutable.asStateFlow()
+    internal val videoLookMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoLook.NONE)
+    val videoLook = videoLookMutable.asStateFlow()
     /** Resolution the user picked; recording falls back down the ladder when the lens cannot stream it. */
     internal val videoResolutionMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
     val videoResolution = videoResolutionMutable.asStateFlow()
@@ -311,6 +316,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     val blurStrength = blurStrengthMutable.asStateFlow()
     internal val exposureCompensationMutable = MutableStateFlow(0f)
     val exposureCompensation = exposureCompensationMutable.asStateFlow()
+    /** EV added to the exposure slider per lens stop (ultra-wide, 1x, 3x). */
+    internal val lensEvOffsetsMutable = MutableStateFlow(com.vayunmathur.camera.domain.LensEvOffsets.NONE)
+    val lensEvOffsets = lensEvOffsetsMutable.asStateFlow()
     internal val warmthMutable = MutableStateFlow(0f)
     val warmth = warmthMutable.asStateFlow()
     internal val shadowsMutable = MutableStateFlow(0f)
