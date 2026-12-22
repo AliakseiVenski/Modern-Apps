@@ -212,7 +212,9 @@ internal fun CameraViewModel.startRecording() {
         displayRotationDegrees = { captureDisplayRotationDegrees },
         wearPreviewTapProvider = { wearPreviewTap },
         resultCallback = aeSnapshotCallback,
-        look = videoLookSource(videoLookEnabledMutable.value),
+        look = videoLookSource(
+            videoLookEnabledMutable.value && recordingMode == CameraMode.VIDEO,
+        ),
     )
     // Tear down any prior preview/capture state BEFORE populating
     // camera2RecordingState: teardownSession() stops an existing engine

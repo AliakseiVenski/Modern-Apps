@@ -14,14 +14,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vayunmathur.camera.R
@@ -106,6 +110,7 @@ internal fun CameraQuickSettingsPanel(
                 QuickPill(
                     options = ConstantFpsStabilization.entries,
                     selected = constantFpsStabilization,
+                    equalOptionWidth = true,
                     label = { option ->
                         stringResource(
                             when (option) {
@@ -164,18 +169,30 @@ private fun <T> QuickPill(
     selected: T,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
+    equalOptionWidth: Boolean = false,
 ) {
+    val labels = options.map { it to label(it) }
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val measuredStyle = LocalTextStyle.current.merge(TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Medium))
+    val optionWidth = if (equalOptionWidth) {
+        val widest = labels.maxOf { (_, text) ->
+            with(density) { textMeasurer.measure(text, measuredStyle).size.width.toDp() } + 16.dp
+        }
+        maxOf(widest, 38.dp)
+    } else {
+        null
+    }
     Row(
         modifier = Modifier
             .clip(CircleShape)
-            .border(0.75.dp, Color(0xFF8A8A8A), CircleShape)
+            .border(0.75.dp, Color(0xFF707070), CircleShape)
             .padding(2.dp),
     ) {
-        options.forEach { option ->
+        labels.forEach { (option, text) ->
             val isSelected = option == selected
             Box(
-                modifier = Modifier
-                    .widthIn(min = 38.dp)
+                modifier = (if (optionWidth != null) Modifier.width(optionWidth) else Modifier.widthIn(min = 38.dp))
                     .background(
                         if (isSelected) MaterialTheme.colorScheme.secondaryContainer
                         else Color.Transparent,
@@ -186,7 +203,7 @@ private fun <T> QuickPill(
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = label(option),
+                    text = text,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = if (isSelected) {
@@ -201,3 +218,4 @@ private fun <T> QuickPill(
         }
     }
 }
+

@@ -22,6 +22,7 @@ import com.vayunmathur.camera.platform.registerCamera2HighSpeedSession
 import com.vayunmathur.camera.platform.registerCamera2Session
 import com.vayunmathur.camera.platform.registerCamera2SloMoControl
 import com.vayunmathur.camera.platform.retrySessionBind
+import com.vayunmathur.camera.platform.totalExposureEv
 import com.vayunmathur.library.ui.ErrorState
 
 /**
