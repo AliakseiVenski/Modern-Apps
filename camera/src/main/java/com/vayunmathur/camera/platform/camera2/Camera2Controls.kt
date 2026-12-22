@@ -192,7 +192,7 @@ object Camera2Controls {
                 modes = state.constantFpsKeyModes,
             ),
             stabilization = state.previewFps?.let {
-                state.constantFpsStabilization.requestFor(snapshot, state.constantFpsKeyModes)
+                state.constantFpsStabilization.requestFor(snapshot)
             },
             afLockDistance = state.afLockDistance,
             afTapScan = state.afTapScan,

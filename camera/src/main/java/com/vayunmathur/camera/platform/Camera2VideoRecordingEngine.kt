@@ -446,7 +446,7 @@ class Camera2VideoRecordingEngine(
                         }
                     }
                     val stabilization = lensSnapshot?.let {
-                        config.constantFpsStabilization.requestFor(it, config.constantFpsKeyModes)
+                        config.constantFpsStabilization.requestFor(it)
                     }?.takeIf { it.isNotEmpty }
                     if (vendor != null || stabilization != null) {
                         // The vendor keys are session keys: read only at configure.
@@ -558,7 +558,7 @@ class Camera2VideoRecordingEngine(
             )
             constantFpsVendor?.let { applyConstantFps(it) }
             lensSnapshot?.let {
-                config.constantFpsStabilization.requestFor(it, config.constantFpsKeyModes).applyTo(this)
+                config.constantFpsStabilization.requestFor(it).applyTo(this)
             }
             lensSnapshot?.let { snapshot ->
                 set(

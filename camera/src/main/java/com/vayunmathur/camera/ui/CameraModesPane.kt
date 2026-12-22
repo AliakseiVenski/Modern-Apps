@@ -16,6 +16,8 @@ internal fun CameraModesPane(
     onSettingsClick: () -> Unit,
     photoPickerEnabled: Boolean = true,
     settingsEnabled: Boolean = true,
+    onQuickSettingsClick: (() -> Unit)? = null,
+    quickSettingsSelected: Boolean = false,
 ) {
     ModeSelector(
         cameraMode = cameraMode,
@@ -33,5 +35,7 @@ internal fun CameraModesPane(
         photoPickerEnabled = photoPickerEnabled,
         videoPickerEnabled = videoPickerEnabled,
         settingsEnabled = settingsEnabled,
+        onQuickSettingsClick = onQuickSettingsClick,
+        quickSettingsSelected = quickSettingsSelected,
     )
 }

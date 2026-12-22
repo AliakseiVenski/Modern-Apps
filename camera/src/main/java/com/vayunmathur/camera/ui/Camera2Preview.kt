@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,23 +140,43 @@ internal fun Camera2Preview(
         session?.setExposureCompEv(exposureCompEv)
     }
     var appliedTuning by remember(session) {
-        mutableStateOf<Pair<ConstantFpsStabilization, Map<String, VendorKeyMode>>?>(null)
+        mutableStateOf<PreviewTuning?>(null)
     }
-    LaunchedEffect(session, previewFps, constantFps, constantFpsStabilization, constantFpsKeyModes) {
+    LaunchedEffect(
+        session,
+        previewFps,
+        constantFps,
+        constantFpsStabilization,
+        constantFpsKeyModes,
+        recordingSurface,
+    ) {
         val live = session ?: return@LaunchedEffect
+        // Session parameters are read at configure: the constant-fps fps, stabilization and the
+        // vendor keys, plus the recording surface output list. Applying one in flight can hang the
+        // HAL, so changes go through a clean reconfigure instead.
+        val tuning = PreviewTuning(
+            fps = previewFps.takeIf { constantFps },
+            constantFps = constantFps,
+            stabilization = constantFpsStabilization,
+            keyModes = constantFpsKeyModes,
+        )
+        val previous = appliedTuning
+        if (previous != null && previous != tuning) {
+            // Coalesce rapid changes: reopening per tap races the previous close and the HAL
+            // answers with CAMERA_ERROR (serious error), degrading the profile ladder to an error.
+            kotlinx.coroutines.delay(300)
+        }
+        // Controls first, then the reopen: its configure reads what this effect just set.
         live.setPreviewFps(previewFps, constantFps, constantFpsStabilization, constantFpsKeyModes)
-        // Stabilization and the vendor keys are session parameters; applying a change in flight can
-        // hang the HAL for many seconds, so it goes through a clean reconfigure.
-        val tuning = constantFpsStabilization to constantFpsKeyModes
-        val changed = appliedTuning.let { it != null && it != tuning }
         appliedTuning = tuning
-        if (changed && previewFps != null) sessionHolder.reopen()
+        val surfaceReopened = sessionHolder.applyRecordingSurface(recordingSurface)
+        if (previous != null && previous != tuning && previewFps != null && !surfaceReopened) {
+            sessionHolder.reopen()
+        }
     }
     LaunchedEffect(session, flashSetting) {
         session?.setFlashSetting(flashSetting)
     }
-    // After the fps effect: the reopen's configure reads the constant-fps controls it just set.
-    LaunchedEffect(session, recordingSurface) { sessionHolder.applyRecordingSurface(recordingSurface) }
 
     val liveSession = session
     if (liveSession == null) {
@@ -166,16 +187,31 @@ internal fun Camera2Preview(
         Box(modifier = modifier.background(Color.Black))
         return
     }
+    val reconfiguring by sessionHolder.reconfiguring.collectAsState()
 
-    AndroidView(
-        factory = { ctx ->
-            TextureView(ctx).also { view ->
-                liveSession.setDisplayRotationDegrees(
-                    (view.display?.rotation ?: 0) * 90,
-                )
-                sessionHolder.bridge.attachTo(view)
-            }
-        },
-        modifier = modifier,
-    )
+    Box(modifier = modifier) {
+        AndroidView(
+            factory = { ctx ->
+                TextureView(ctx).also { view ->
+                    liveSession.setDisplayRotationDegrees(
+                        (view.display?.rotation ?: 0) * 90,
+                    )
+                    sessionHolder.bridge.attachTo(view)
+                }
+            },
+            modifier = Modifier.matchParentSize(),
+        )
+        if (reconfiguring) {
+            // The reopen's device-close cooldown freezes the last frame; a dark tint marks it as applying.
+            Box(Modifier.matchParentSize().background(Color(0x80000000)))
+        }
+    }
 }
+
+/** Session parameters that are read at configure; a change needs a clean reopen. */
+private data class PreviewTuning(
+    val fps: Int?,
+    val constantFps: Boolean,
+    val stabilization: ConstantFpsStabilization,
+    val keyModes: Map<String, VendorKeyMode>,
+)

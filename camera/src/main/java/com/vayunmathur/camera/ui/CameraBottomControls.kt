@@ -42,6 +42,8 @@ internal fun CameraBottomControls(
     animatedRotation: Float,
     videoCaptureForResult: Boolean = false,
     secureMode: Boolean = false,
+    onQuickSettingsClick: () -> Unit = {},
+    quickSettingsOpen: Boolean = false,
 ) {
     val context = LocalContext.current
     val cameraMode = state.cameraMode
@@ -91,6 +93,9 @@ internal fun CameraBottomControls(
         }
     }
 
+    val recordingActive = state.isRecording || state.camera2Recording
+    val quickSettingsAvailable = cameraMode == CameraMode.VIDEO && !recordingActive
+
     // Never side-by-side on rotation: shutter, then modes, stacked below the
     // preview at every device rotation.
     CameraWideLayout(
@@ -128,7 +133,9 @@ internal fun CameraBottomControls(
                 onSettingsClick = { backStack.add(Route.Settings) },
                 photoPickerEnabled = !videoCaptureForResult,
                 videoPickerEnabled = onCaptureResult == null,
-                settingsEnabled = !secureMode,
+                settingsEnabled = !secureMode && !recordingActive,
+                onQuickSettingsClick = if (quickSettingsAvailable) onQuickSettingsClick else null,
+                quickSettingsSelected = quickSettingsOpen,
             )
         },
         sideBySide = captureControlsSideBySide(state.deviceRotation),

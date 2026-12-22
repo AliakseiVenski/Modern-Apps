@@ -441,9 +441,10 @@ class StreamSelectionTest {
             surfaceTextureSizes = listOf(Size(1920, 1440), Size(1920, 1080), Size(1440, 1080)),
             sizesByFormat = mapOf(ImageFormat.PRIVATE to listOf(Size(1440, 1080))),
         ).snapshot
-        // 4:3 take uses the largest supported 4:3 preview under the 1080p cap.
+        // 4:3 take uses the largest supported 4:3 preview with the long edge capped at 1920,
+        // so the preview stays as wide as 16:9 (1920x1440 instead of 1440x1080).
         assertEquals(
-            FrameSize(1440, 1080),
+            FrameSize(1920, 1440),
             StreamSelection.selectRecordingPreviewSize(FrameSize(4096, 3072), snapshot),
         )
         // 16:9 take keeps 1080p.

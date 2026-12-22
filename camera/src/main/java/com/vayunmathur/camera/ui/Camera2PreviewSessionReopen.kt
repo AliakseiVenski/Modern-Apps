@@ -13,6 +13,7 @@ internal fun Camera2PreviewSession.reopen() {
     val viewSurface = view.surface ?: return
     val size = FrameSize(view.width, view.height)
     pinPreviewStream(size)
+    reconfiguring.value = true
     live.close()
     live.open(cameraId = cameraId, surface = viewSurface, requestedSize = size)
 }

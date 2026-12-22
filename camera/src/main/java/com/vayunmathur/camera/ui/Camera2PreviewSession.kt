@@ -58,6 +58,7 @@ internal class Camera2PreviewSession(
     @Volatile
     var rebuildHandler: (() -> Unit)? = null
 
+    val reconfiguring = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** Output-profile rung; advances only on pre-streaming failures. */
     @Volatile
     private var profileIndex = 0
@@ -236,6 +237,7 @@ internal class Camera2PreviewSession(
             listener = object : Camera2Session.Listener {
                 override fun onStreaming(previewSize: com.vayunmathur.camera.platform.camera2.FrameSize) {
                     streamed = true
+                    reconfiguring.value = false
                     // Re-assert the streamed size: same size as pinned, so
                     // this only (re)applies the transform for it.
                     facadeSnapshot?.let { snapshot ->

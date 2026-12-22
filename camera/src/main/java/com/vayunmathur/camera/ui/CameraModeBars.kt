@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.vayunmathur.library.ui.IconCamera
 import com.vayunmathur.library.ui.IconVideoCamera
 import com.vayunmathur.library.ui.IconSettings
+import com.vayunmathur.library.ui.IconTune
 import com.vayunmathur.library.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -115,6 +116,8 @@ internal fun BottomBar(
     photoPickerEnabled: Boolean = true,
     videoPickerEnabled: Boolean = true,
     settingsEnabled: Boolean = true,
+    onQuickSettingsClick: (() -> Unit)? = null,
+    quickSettingsSelected: Boolean = false,
 ) {
     val photoModesDesc = stringResource(R.string.a11y_photo_modes)
     val videoModesDesc = stringResource(R.string.a11y_video_modes)
@@ -214,7 +217,32 @@ internal fun BottomBar(
                 }
             }
 
-            Spacer(Modifier.size(48.dp))
+            if (onQuickSettingsClick != null) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onQuickSettingsClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(
+                                if (quickSettingsSelected) Color(0xFF5C5C5C) else Color(0xFF3C3C3C),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        IconTune(
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp).rotate(iconRotation)
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.size(48.dp))
+            }
         }
     }
 }

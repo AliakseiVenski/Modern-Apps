@@ -5,19 +5,21 @@ import android.hardware.camera2.CaptureRequest
 
 /**
  * How much stabilization the constant-frame-rate request asks for. NO_OIS turns OIS off too,
- * OFF keeps OIS and smart EIS off, EIS also turns video stabilization on.
+ * OFF keeps OIS and smart EIS off; EIS turns video stabilization on with smart EIS off, EIS+ also
+ * sends the smart EIS key at its stock value.
  */
 enum class ConstantFpsStabilization {
     NO_OIS,
     OFF,
     EIS,
+    EIS_PLUS,
 }
 
 /**
  * The keys a [ConstantFpsStabilization] choice sends for one lens: OIS off and/or
  * `CONTROL_VIDEO_STABILIZATION_MODE_ON` where the lens lists them, plus the Motorola smart EIS key
- * ([smartEis], null when the lens lacks it or its Settings row says Not sent). They apply to every
- * video request, with or without Constant FPS; the smart EIS key is the one vendor key sent in both cases.
+ * ([smartEis], null when the lens lacks it). They apply to every video request, with or without
+ * Constant FPS; the smart EIS key is the one vendor key sent in both cases.
  */
 data class StabilizationRequest(val eis: Boolean, val noOis: Boolean, val smartEis: Int? = null) {
     val isNotEmpty: Boolean get() = eis || noOis || smartEis != null
@@ -41,16 +43,11 @@ data class StabilizationRequest(val eis: Boolean, val noOis: Boolean, val smartE
 
 fun ConstantFpsStabilization.requestFor(
     snapshot: LensCharacteristicsSnapshot,
-    modes: Map<String, VendorKeyMode> = emptyMap(),
 ): StabilizationRequest {
-    val stock = if (this == ConstantFpsStabilization.EIS) 1 else 0
-    val smartEis = when (modes[ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE] ?: VendorKeyMode.STOCK) {
-        VendorKeyMode.NOT_SENT -> null
-        VendorKeyMode.STOCK -> stock
-        VendorKeyMode.FLIPPED -> 1 - stock
-    }.takeIf { ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE in snapshot.constantFpsVendorKeys }
+    val smartEis = (if (this == ConstantFpsStabilization.EIS_PLUS) 1 else 0)
+        .takeIf { ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE in snapshot.constantFpsVendorKeys }
     return StabilizationRequest(
-        eis = this == ConstantFpsStabilization.EIS &&
+        eis = (this == ConstantFpsStabilization.EIS || this == ConstantFpsStabilization.EIS_PLUS) &&
             CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON in snapshot.videoStabilizationModes,
         noOis = this == ConstantFpsStabilization.NO_OIS &&
             CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF in snapshot.opticalStabilizationModes,
@@ -63,7 +60,11 @@ enum class VendorKeyMode { STOCK, NOT_SENT, FLIPPED }
 
 /**
  * Vendor keys of the stock Motorola camera. With the Constant FPS toggle on, [KEYS] are written
- * with stock values; [OTHER_KEYS] are written too, each per its [VendorKeyMode] set in Settings.
+ * with stock values; [OTHER_KEYS] are written too, per their [VendorKeyMode] set in Settings
+ * ([VSTAB_SMART_EIS_ENABLE] excepted, written by [StabilizationRequest] from the stabilization choice).
+ * [CURRENT_MODE] is a session key; it repeats at 60 fps (0.5x constant fps needs it) and stays off
+ * the 30 fps repeating request, where it makes the Motorola HAL crop the viewfinder and recording
+ * to the video sensor mode (open gate FOV lost).
  * With the toggle off only the smart EIS key is written (by [StabilizationRequest], as part of the
  * stabilization choice). Only keys the lens lists are written.
  */
@@ -83,7 +84,10 @@ object ConstantFpsVendorKeys {
     /** Written with stock values while Constant FPS is on. */
     val KEYS: Set<String> = setOf(IQ_DYNAMIC_FPS_ENABLE, DYNAMIC_FPS_CONFIG, CURRENT_MODE)
 
-    /** Written while Constant FPS is on, per the Settings rows. */
+    /**
+     * Written while Constant FPS is on, per the Settings rows, plus [VSTAB_SMART_EIS_ENABLE],
+     * which only [StabilizationRequest] writes.
+     */
     val OTHER_KEYS: Set<String> =
         setOf(IS_MOTCAMERA2, VSTAB_SMART_EIS_ENABLE, SAT_FALLBACK_W2UW, SUPER_ZOOM, EXTENDED_MAX_ZOOM)
 
@@ -93,7 +97,6 @@ object ConstantFpsVendorKeys {
     /** Settings rows, always shown: the key and whether it has a flipped value (else on/off only). */
     val TUNABLE: List<Pair<String, Boolean>> = listOf(
         IS_MOTCAMERA2 to true,
-        VSTAB_SMART_EIS_ENABLE to true,
         SAT_FALLBACK_W2UW to true,
         SUPER_ZOOM to true,
         EXTENDED_MAX_ZOOM to true,
@@ -155,11 +158,13 @@ object ConstantFpsVendorKeys {
      * Writes [values] onto this builder. A key the framework rejects is skipped, never thrown,
      * and logged once per key (`ConstantFps` tag). Types are the stock request's.
      */
-    fun CaptureRequest.Builder.applyConstantFps(values: Values) {
+    fun CaptureRequest.Builder.applyConstantFps(values: Values, sessionConfigure: Boolean = false) {
         setVendor(values, IQ_DYNAMIC_FPS_ENABLE, Int::class.javaObjectType, 0, 1)
         setVendor(values, DYNAMIC_FPS_CONFIG, FloatArray::class.java, dynamicFpsConfig(values.fps))
         setVendor(values, IS_MOTCAMERA2, Byte::class.javaObjectType, 1.toByte(), 0.toByte())
-        setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1, 0)
+        // Repeated at 60 fps only: the HAL needs it there for constant fps on 0.5x; at 30 fps it
+        // crops the viewfinder to the video sensor mode (open gate FOV lost).
+        if (sessionConfigure || values.fps > 30) setVendor(values, CURRENT_MODE, Int::class.javaObjectType, 1, 0)
         // Explicit zeros the stock request carries; unset, the HAL applies its own defaults.
         setVendor(values, SAT_FALLBACK_W2UW, Byte::class.javaObjectType, 0.toByte(), 1.toByte())
         setVendor(values, SUPER_ZOOM, Byte::class.javaObjectType, 0.toByte(), 1.toByte())

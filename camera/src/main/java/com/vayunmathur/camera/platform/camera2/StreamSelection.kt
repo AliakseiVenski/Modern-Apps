@@ -259,14 +259,29 @@ object StreamSelection {
     ): FrameSize {
         if (snapshot != null) {
             val supported = supportedPreviewSizes(snapshot)
-            supported
-                .filter {
-                    it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS &&
-                        abs(it.aspect - recordSize.aspect) <= ASPECT_TOLERANCE
-                }
-                .maxWithOrNull(compareBy({ it.area }, { it.width }, { it.height }))
-                ?.let { return it }
+            val targetAspect = recordSize.aspect
+            val pool = if (targetAspect < 1.6f) {
+                // Open gate / 4:3: preserve width, cap long edge at 1920 so the
+                // preview stays as wide as 16:9 (1920x1440 instead of 1440x1080).
+                supported.filter { maxOf(it.width, it.height) <= RECORDING_PREVIEW_MAX_WIDTH }
+            } else {
+                supported.filter { it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS }
+            }
+            val matching = pool.filter { abs(it.aspect - targetAspect) <= ASPECT_TOLERANCE }
+            return matching.maxWithOrNull(compareBy({ it.area }, { it.width }, { it.height }))
+                ?: pool.minWithOrNull(
+                    compareBy(
+                        { abs(it.aspect - targetAspect) },
+                        { abs(maxOf(it.width, it.height) - RECORDING_PREVIEW_MAX_WIDTH) },
+                        { it.width },
+                        { it.height },
+                    )
+                ) ?: fallbackRecordingPreviewSize(recordSize)
         }
+        return fallbackRecordingPreviewSize(recordSize)
+    }
+
+    private fun fallbackRecordingPreviewSize(recordSize: FrameSize): FrameSize {
         val scale = minOf(
             1f,
             RECORDING_PREVIEW_MAX_WIDTH.toFloat() / recordSize.width,
@@ -549,9 +564,14 @@ object StreamSelection {
         displayRotationDegrees: Int = 0,
     ): FrameSize? {
         val allSupported = supportedPreviewSizes(snapshot)
-        val supported = allSupported
-            .filter { it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS }
-            .ifEmpty { allSupported }
+        val supported = if (requested.aspect < 1.6f) {
+            // Taller-than-16:9 (open gate / 4:3): cap the long edge so the preview
+            // stays as wide as a 16:9 stream (e.g. 1920x1440 for 4:3 instead of
+            // 1440x1080 which is narrower than 1920x1080).
+            allSupported.filter { maxOf(it.width, it.height) <= RECORDING_PREVIEW_MAX_WIDTH }
+        } else {
+            allSupported.filter { it.area.toLong() <= LIMITED_STREAM_MAX_PIXELS }
+        }.ifEmpty { allSupported }
         return selectPreviewSizeForView(
             requested, supported,
             snapshot.sensorOrientationDegrees, displayRotationDegrees, snapshot.lensFacing,

@@ -28,6 +28,10 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val videoCodec by viewModel.videoCodec.collectAsState()
     val videoResolution by viewModel.videoResolution.collectAsState()
     val videoRecordSize by viewModel.videoRecordSize.collectAsState()
+    val videoFrameRate by viewModel.videoFrameRate.collectAsState()
+    val constantFps by viewModel.constantFps.collectAsState()
+    val awbLock by viewModel.awbLock.collectAsState()
+    val constantFpsStabilization by viewModel.constantFpsStabilization.collectAsState()
     val audioInputDevice by viewModel.audioInputDevice.collectAsState()
     val isRecording by viewModel.isRecording.collectAsState()
     val recordingDuration by viewModel.recordingDurationSec.collectAsState()
@@ -92,7 +96,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val deviceRotationState = rememberSaveable { mutableIntStateOf(0) }
 
     return remember(
-        cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, videoRecordSize, audioInputDevice, mirrorFront, isRecording, recordingDuration,
+        cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, videoRecordSize, videoFrameRate, constantFps, awbLock, constantFpsStabilization, audioInputDevice, mirrorFront, isRecording, recordingDuration,
         timerCountdown, qrResult, aspectRatio, zoomRatio, timerDuration,
         isCapturing, burstActive, burstCount, focusLocked, recordingPaused, micMuted,
         videoSnapshotSupported, lastCaptureUri, gridEnabled, levelEnabled, roll,
@@ -117,6 +121,10 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
             videoCodec = videoCodec,
             videoResolution = videoResolution,
             videoRecordSize = videoRecordSize,
+            videoFrameRate = videoFrameRate,
+            constantFps = constantFps,
+            awbLock = awbLock,
+            constantFpsStabilization = constantFpsStabilization,
             audioInputDevice = audioInputDevice,
             isRecording = isRecording,
             recordingDuration = recordingDuration,

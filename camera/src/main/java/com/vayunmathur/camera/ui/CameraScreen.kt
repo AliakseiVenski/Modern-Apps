@@ -1,6 +1,8 @@
 package com.vayunmathur.camera.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,8 +14,10 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -35,9 +39,14 @@ import com.vayunmathur.camera.platform.FlashMode
 import com.vayunmathur.camera.platform.TimerDuration
 import com.vayunmathur.camera.platform.capturePhotoForResult
 import com.vayunmathur.camera.data.cycleAspectRatio
+import com.vayunmathur.camera.data.setAwbLock
+import com.vayunmathur.camera.data.setConstantFps
+import com.vayunmathur.camera.data.setConstantFpsStabilization
 import com.vayunmathur.camera.data.setFlashMode
 import com.vayunmathur.camera.platform.setQrResult
 import com.vayunmathur.camera.data.setTimerDuration
+import com.vayunmathur.camera.data.setVideoFrameRate
+import com.vayunmathur.camera.data.setVideoResolution
 import com.vayunmathur.camera.platform.startPanorama
 import com.vayunmathur.camera.platform.startPhotosphere
 import com.vayunmathur.camera.platform.stopPanorama
@@ -103,6 +112,14 @@ fun CameraScreen(
         }
     }
     val currentCapture by rememberUpdatedState(performCapture)
+
+    // Quick-settings panel state: reset when mode changes (VIDEO only)
+    var showQuickSettings by remember(state.cameraMode) { mutableStateOf(false) }
+    // Close panel when recording starts
+    LaunchedEffect(state.isRecording) {
+        if (state.isRecording) showQuickSettings = false
+    }
+    val quickSettingsInteractionSource = remember { MutableInteractionSource() }
 
     CameraScreenEffects(state = state, viewModel = viewModel, onCapture = { currentCapture() })
 
@@ -196,6 +213,8 @@ fun CameraScreen(
                         secureMode = secureMode,
                         onCapture = { currentCapture() },
                         animatedRotation = animatedRotation,
+                        onQuickSettingsClick = { showQuickSettings = !showQuickSettings },
+                        quickSettingsOpen = showQuickSettings,
                     )
                 }
             }
@@ -213,6 +232,38 @@ fun CameraScreen(
                 focusLocked = state.focusLocked,
                 focusTopPadding = focusTopPadding,
             )
+
+            // Video quick-settings: a click-away scrim under the panel. While the
+            // panel is open the viewfinder's tap-to-focus stays armed underneath,
+            // but the scrim swallows the tap and closes instead.
+            if (showQuickSettings && state.cameraMode == CameraMode.VIDEO) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = quickSettingsInteractionSource,
+                            indication = null,
+                        ) { showQuickSettings = false },
+                )
+                CameraQuickSettingsPanel(
+                    videoFrameRate = state.videoFrameRate,
+                    onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
+                    videoResolution = state.videoResolution,
+                    onVideoResolutionChange = { viewModel.setVideoResolution(it) },
+                    constantFpsStabilization = state.constantFpsStabilization,
+                    onConstantFpsStabilizationChange = { viewModel.setConstantFpsStabilization(it) },
+                    constantFps = state.constantFps,
+                    onConstantFpsChange = { viewModel.setConstantFps(it) },
+                    awbLock = state.awbLock,
+                    onAwbLockChange = { viewModel.setAwbLock(it) },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = 16.dp,
+                            bottom = with(LocalDensity.current) { bottomControlsPx.toDp() } + 16.dp,
+                        ),
+                )
+            }
         }
     }
 }

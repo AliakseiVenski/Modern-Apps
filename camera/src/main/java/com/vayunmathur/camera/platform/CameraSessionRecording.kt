@@ -148,9 +148,9 @@ internal fun CameraViewModel.startVideoRecordSizeSync() {
             videoFrameRateMutable.map { }, bindTimeSettings.map { },
             selectedLensMutable.map { }, lensFacingMutable.map { },
         ).collect {
-            videoRecordSizeMutable.value = withContext(Dispatchers.Default) {
-                resolveVideoPlan().recordSize
-            }
+            val plan = withContext(Dispatchers.Default) { resolveVideoPlan() }
+            boundVideoQualityTier = plan.tier
+            videoRecordSizeMutable.value = plan.recordSize
         }
     }
 }

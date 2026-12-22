@@ -13,6 +13,7 @@ import com.vayunmathur.camera.platform.isBackCameraOnly
 import com.vayunmathur.camera.platform.FlashMode
 import com.vayunmathur.camera.platform.TimerDuration
 import com.vayunmathur.camera.platform.VideoCodec
+import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 
 /**
  * All UI state read by [CameraScreen], collected from [CameraViewModel] flows in one
@@ -22,7 +23,7 @@ import com.vayunmathur.camera.platform.VideoCodec
  * Collection happens in [rememberCameraScreenState] (a @Composable context); this class is a
  * plain snapshot holder so the screen stays a thin layout.
  */
-    internal class CameraScreenState(
+internal class CameraScreenState(
     val cameraMode: CameraMode,
     val lensFacing: Int,
     val selectedLens: com.vayunmathur.camera.domain.PhysicalLens?,
@@ -82,6 +83,11 @@ import com.vayunmathur.camera.platform.VideoCodec
     val panoCurrentAngle: Float,
     val panoDirection: Int,
     val panoPitch: Float,
+    // Video quick-settings values
+    val videoFrameRate: Int = 30,
+    val constantFps: Boolean = false,
+    val awbLock: Boolean = false,
+    val constantFpsStabilization: ConstantFpsStabilization = ConstantFpsStabilization.OFF,
     // Composition-local state that must OUTLIVE this holder: rememberCameraScreenState
     // recreates the holder whenever any collected value changes (roll, zoom, ...), which
     // is many times a second. These are backed by stable remember{}s so the portrait mask

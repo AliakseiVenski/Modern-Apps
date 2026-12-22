@@ -8,9 +8,10 @@ import com.vayunmathur.camera.platform.camera2.setRecordingSurface
  * a change reopens the session on the viewfinder's own surface; before the view has a surface the
  * normal open picks it up.
  */
-internal fun Camera2PreviewSession.applyRecordingSurface(surface: Surface?) {
-    val live = session ?: return
-    if (resolvedCameraId == null || live.recordingDropped || live.recordingSurface === surface) return
+internal fun Camera2PreviewSession.applyRecordingSurface(surface: Surface?): Boolean {
+    val live = session ?: return false
+    if (resolvedCameraId == null || live.recordingDropped || live.recordingSurface === surface) return false
     live.setRecordingSurface(surface)
     reopen()
+    return true
 }

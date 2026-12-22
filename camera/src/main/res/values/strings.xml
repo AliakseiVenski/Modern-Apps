@@ -86,6 +86,8 @@
     <string name="constant_fps_stabilization_off">OIS</string>
     <!-- Stabilization chip: full electronic stabilization (crops the picture a little) -->
     <string name="constant_fps_stabilization_eis">EIS</string>
+    <!-- Stabilization chip: electronic stabilization plus the Motorola smart EIS key at its stock value -->
+    <string name="constant_fps_stabilization_eis_plus">EIS+</string>
     <!-- Developer test option, not translated: label above the per-key rows of the constant frame rate request keys -->
     <string name="settings_constant_fps_keys" translatable="false">Constant FPS request keys (stock = what the stock camera sends)</string>
     <!-- Developer test option, not translated: send the stock value of the key -->

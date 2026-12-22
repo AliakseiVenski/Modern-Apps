@@ -32,11 +32,12 @@ class ConstantFpsVendorKeysTest {
             cameraId = "0",
             videoStabilizationModes = listOf(0, 1, 2),
         ).snapshot
-        val eis = ConstantFpsStabilization.EIS
-        assertEquals(true, eis.requestFor(withEis).eis)
-        // The lens does not list video stabilization: nothing to turn on.
-        assertEquals(false, eis.requestFor(plain).eis)
-        // Only the EIS option turns video stabilization on.
+        for (option in listOf(ConstantFpsStabilization.EIS, ConstantFpsStabilization.EIS_PLUS)) {
+            assertEquals(true, option.requestFor(withEis).eis, "$option")
+            // The lens does not list video stabilization: nothing to turn on.
+            assertEquals(false, option.requestFor(plain).eis, "$option")
+        }
+        // Only the EIS options turn video stabilization on.
         for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.NO_OIS)) {
             assertEquals(false, option.requestFor(withEis).eis, "$option")
         }
@@ -48,22 +49,25 @@ class ConstantFpsVendorKeysTest {
             opticalStabilizationModes = listOf(0, 1),
         ).snapshot
         assertEquals(true, ConstantFpsStabilization.NO_OIS.requestFor(withOis).noOis)
-        for (option in listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.EIS)) {
+        for (option in
+            listOf(ConstantFpsStabilization.OFF, ConstantFpsStabilization.EIS, ConstantFpsStabilization.EIS_PLUS)) {
             assertEquals(false, option.requestFor(withOis).noOis, "$option")
         }
         // A lens that cannot switch OIS off (no OFF mode listed) keeps it as is.
         assertEquals(false, ConstantFpsStabilization.NO_OIS.requestFor(plain).noOis)
     }
 
-    @Test fun smartEisFollowsTheStabilizationChoiceAndItsRow() {
+    @Test fun smartEisFollowsTheStabilizationChoice() {
         val key = ConstantFpsVendorKeys.VSTAB_SMART_EIS_ENABLE
-        assertEquals(1, ConstantFpsStabilization.EIS.requestFor(motorola).smartEis)
+        assertEquals(1, ConstantFpsStabilization.EIS_PLUS.requestFor(motorola).smartEis)
+        assertEquals(0, ConstantFpsStabilization.EIS.requestFor(motorola).smartEis)
         assertEquals(0, ConstantFpsStabilization.OFF.requestFor(motorola).smartEis)
         assertEquals(0, ConstantFpsStabilization.NO_OIS.requestFor(motorola).smartEis)
-        assertEquals(0, ConstantFpsStabilization.EIS.requestFor(motorola, mapOf(key to VendorKeyMode.FLIPPED)).smartEis)
-        assertNull(ConstantFpsStabilization.EIS.requestFor(motorola, mapOf(key to VendorKeyMode.NOT_SENT)).smartEis)
+        // The smart EIS key is controlled by the stabilization choice, never a Settings key row.
+        assertEquals(null, ConstantFpsVendorKeys.TUNABLE.firstOrNull { it.first == key })
+        assertEquals(emptyMap(), ConstantFpsVendorKeys.decodeModes("$key=FLIPPED"))
         // A lens that does not list the key never gets it.
-        assertNull(ConstantFpsStabilization.EIS.requestFor(plain).smartEis)
+        assertNull(ConstantFpsStabilization.EIS_PLUS.requestFor(plain).smartEis)
     }
 
     @Test fun faceDetectionIsOnlyAskedForWhenTheLensHasFullMode() {
@@ -108,7 +112,7 @@ class ConstantFpsVendorKeysTest {
     @Test fun keyModesSurviveStorageAndStockIsNotStored() {
         val modes = mapOf(
             ConstantFpsVendorKeys.SUPER_ZOOM to VendorKeyMode.FLIPPED,
-            ConstantFpsVendorKeys.CURRENT_MODE to VendorKeyMode.NOT_SENT,
+            ConstantFpsVendorKeys.EXTENDED_MAX_ZOOM to VendorKeyMode.NOT_SENT,
             ConstantFpsVendorKeys.IS_MOTCAMERA2 to VendorKeyMode.STOCK,
         )
         val stored = ConstantFpsVendorKeys.encodeModes(modes)
