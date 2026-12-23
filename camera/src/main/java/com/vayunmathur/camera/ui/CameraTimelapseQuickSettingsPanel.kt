@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.vayunmathur.camera.R
 import com.vayunmathur.library.ui.Text
 
-/** Timelapse quick settings: the playback speed multiplier (5x/10x/30x/50x). */
+/** Timelapse quick settings: the playback speed multiplier (5x/10x/30x/60x). */
 @Composable
 internal fun TimelapseQuickSettingsPanel(
     speed: Int,
@@ -40,7 +40,7 @@ internal fun TimelapseQuickSettingsPanel(
                 color = Color(0x99FFFFFF),
             )
             QuickPill(
-                options = listOf(5, 10, 30, 50),
+                options = listOf(5, 10, 30, 60),
                 selected = speed,
                 label = { "${it}x" },
                 onSelect = onSpeedChange,

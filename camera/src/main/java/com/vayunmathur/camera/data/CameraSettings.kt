@@ -74,7 +74,7 @@ private fun CameraViewModel.loadCaptureSettings() {
         if (it == 120 || it == 240) sloMoFhdFpsMutable.value = it
     }
     ds.getString("camera_timelapse_speed")?.toIntOrNull()?.let {
-        if (it in listOf(5, 10, 30, 50)) timelapseSpeedMutable.value = it
+        if (it in listOf(5, 10, 30, 60)) timelapseSpeedMutable.value = it
     }
     val legacyOpenGate = ds.getString("camera_open_gate")?.toBooleanStrictOrNull()
     openGateByModeMutable.value = listOf(
@@ -342,7 +342,7 @@ fun CameraViewModel.setSlomoFhdFps(fps: Int) {
 }
 
 fun CameraViewModel.setTimelapseSpeed(speed: Int) {
-    val clamped = if (speed in listOf(5, 10, 30, 50)) speed else 10
+    val clamped = if (speed in listOf(5, 10, 30, 60)) speed else 10
     timelapseSpeedMutable.value = clamped
     viewModelScope.launch { ds.setString("camera_timelapse_speed", clamped.toString()) }
 }
