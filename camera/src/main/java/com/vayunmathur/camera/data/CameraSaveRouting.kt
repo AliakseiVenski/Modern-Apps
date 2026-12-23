@@ -27,16 +27,18 @@ internal fun CameraViewModel.saveStillBytes(displayName: String, bytes: ByteArra
 
 /** Same as [saveStillBytes] for pre-encoded bytes in a specified container MIME type. */
 internal fun CameraViewModel.saveStillBytes(displayName: String, bytes: ByteArray, mimeType: String): Uri? =
-    StillPipeline.saveStill(
-        context = app,
-        request = StillSaveRequest(
-            displayName = displayName,
-            bytes = bytes,
-            mimeType = mimeType,
-            target = saveTargetMutable.value,
-            timestampMs = System.currentTimeMillis(),
-        ),
-    )
+    withSavingMedia {
+        StillPipeline.saveStill(
+            context = app,
+            request = StillSaveRequest(
+                displayName = displayName,
+                bytes = bytes,
+                mimeType = mimeType,
+                target = saveTargetMutable.value,
+                timestampMs = System.currentTimeMillis(),
+            ),
+        )
+    }
 
 /** A saved processed still: where it landed and the container actually used. */
 internal data class SavedStill(
@@ -72,11 +74,11 @@ internal fun CameraViewModel.saveProcessedStill(
         sourceJpeg = sourceJpeg,
         gainMap = gainMap,
     )
-    return StillPipeline.processAndSaveBitmap(this, request, fileStem = fileStem)
+    return withSavingMedia { StillPipeline.processAndSaveBitmap(this, request, fileStem = fileStem) }
 }
 
 /** Saves a [bitmap] as JPEG to the active SAF tree or MediaStore default. */
-internal fun CameraViewModel.saveStillBitmap(displayName: String, bitmap: Bitmap): Uri? {
+internal fun CameraViewModel.saveStillBitmap(displayName: String, bitmap: Bitmap): Uri? = withSavingMedia {
     val target = saveTargetMutable.value
     if (target is SaveTarget.SafTree) {
         val doc = SafDocuments.createImageDoc(app.contentResolver, target.treeUri, displayName)
@@ -97,7 +99,7 @@ internal fun CameraViewModel.saveStillBitmap(displayName: String, bitmap: Bitmap
 }
 
 /** Copies a staged video [file] to the current target. Invoke from Dispatchers.IO. */
-internal fun CameraViewModel.saveVideoStaged(displayName: String, file: File): Uri? {
+internal fun CameraViewModel.saveVideoStaged(displayName: String, file: File): Uri? = withSavingMedia {
     val target = saveTargetMutable.value
     if (target is SaveTarget.SafTree) {
         val doc = SafDocuments.createVideoDoc(app.contentResolver, target.treeUri, "$displayName.mp4")
@@ -124,6 +126,16 @@ internal fun CameraViewModel.saveVideoStaged(displayName: String, file: File): U
 internal fun CameraViewModel.scanSafDoc(docUri: Uri) {
     val target = saveTargetMutable.value as? SaveTarget.SafTree ?: return
     StillPipeline.scanSafDocument(app, target.treeUri, docUri)
+}
+
+/** Marks media saving active for the duration of [block], covering overlapping saves. */
+internal inline fun <T> CameraViewModel.withSavingMedia(block: () -> T): T {
+    if (savingMediaCount.incrementAndGet() == 1) savingMediaMutable.value = true
+    try {
+        return block()
+    } finally {
+        if (savingMediaCount.decrementAndGet() == 0) savingMediaMutable.value = false
+    }
 }
 
 /** Executor helper shared by capture callbacks. */

@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.vayunmathur.camera.data.MediaStoreSaver
 import com.vayunmathur.camera.data.saveVideoStaged
 import com.vayunmathur.camera.data.setLastCaptureUri
+import com.vayunmathur.camera.data.withSavingMedia
 import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
 import com.vayunmathur.camera.platform.camera2.SloMoEnginePolicy
 import com.vayunmathur.camera.platform.camera2.SloMoRecordingReadiness
@@ -202,9 +203,11 @@ internal fun CameraViewModel.handleCamera2SloMoFinalized(
     viewModelScope.launch {
         when (action) {
             SloMoSaveAction.SAVE_STAGED -> withContext(Dispatchers.IO) {
-                if (stagedFile.exists()) {
-                    saveVideoStaged(displayName, stagedFile)?.let { setLastCaptureUri(it) }
-                    stagedFile.delete()
+                withSavingMedia {
+                    if (stagedFile.exists()) {
+                        saveVideoStaged(displayName, stagedFile)?.let { setLastCaptureUri(it) }
+                        stagedFile.delete()
+                    }
                 }
             }
             SloMoSaveAction.DISCARD_AND_ERROR -> {

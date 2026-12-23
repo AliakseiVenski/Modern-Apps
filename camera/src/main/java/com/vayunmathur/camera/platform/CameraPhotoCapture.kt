@@ -12,6 +12,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import com.vayunmathur.camera.data.MediaStoreSaver
 import com.vayunmathur.camera.data.setLastCaptureUri
+import com.vayunmathur.camera.data.withSavingMedia
 import com.vayunmathur.camera.domain.still.PixelOrientation
 import com.vayunmathur.camera.domain.still.StillProcessingSpec
 import com.vayunmathur.camera.domain.still.StillSourceTag
@@ -433,7 +434,7 @@ internal fun CameraViewModel.assembleAndSaveMotionPhoto(request: MotionSaveReque
         ),
         motionMp4 = mp4,
     )
-    return StillPipeline.processAndSaveStill(this, processRequest, fileStem = stem)?.uri
+    return withSavingMedia { StillPipeline.processAndSaveStill(this, processRequest, fileStem = stem)?.uri }
 }
 
 private fun CameraViewModel.encodeMotionClip(

@@ -106,6 +106,7 @@ internal fun CameraBottomControls(
                 cameraMode = cameraMode,
                 isRecording = state.isRecording,
                 isCapturing = state.isCapturing,
+                isSavingMedia = state.isSavingMedia,
                 recordingPaused = state.recordingPaused,
                 videoSnapshotSupported = state.videoSnapshotSupported,
                 galleryBitmap = if (secureMode) null else state.galleryBitmap,

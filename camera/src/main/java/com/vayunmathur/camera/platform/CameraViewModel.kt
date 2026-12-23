@@ -300,6 +300,9 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     val lastCaptureUri = lastCaptureUriMutable.asStateFlow()
     internal val _galleryThumbnail = MutableStateFlow<Bitmap?>(null)
     val galleryThumbnail = _galleryThumbnail.asStateFlow()
+    internal val savingMediaMutable = MutableStateFlow(false)
+    val savingMedia = savingMediaMutable.asStateFlow()
+    internal val savingMediaCount = java.util.concurrent.atomic.AtomicInteger(0)
     internal val gridEnabledMutable = MutableStateFlow(false)
     val gridEnabled = gridEnabledMutable.asStateFlow()
     // Horizon level: device-roll angle (degrees) from accelerometer/gravity, exposed only while

@@ -11,6 +11,8 @@ import com.vayunmathur.camera.data.saveVideoStaged
 import com.vayunmathur.camera.data.scanSafDoc
 import com.vayunmathur.camera.data.setLastCaptureUri
 import com.vayunmathur.camera.data.updateLocation
+import com.vayunmathur.camera.data.withSavingMedia
+import com.vayunmathur.camera.platform.camera2.ConstantFpsStabilization
 
 @android.annotation.SuppressLint("MissingPermission")
 fun CameraViewModel.toggleHighSpeedRecording() {
@@ -123,7 +125,7 @@ internal fun CameraViewModel.startRecording() {
     val recordSize = plan.recordSize
     videoRecordSizeMutable.value = recordSize
     val fps = plan.fps
-    if (videoFrameRateMutable.value == 60 && fps == 30) {
+    if (recordingMode != CameraMode.TIMELAPSE && videoFrameRateMutable.value == 60 && fps == 30) {
         com.vayunmathur.library.util.AppMessages.show(
             app.getString(com.vayunmathur.camera.R.string.video_frame_rate_fallback)
         )
@@ -185,9 +187,18 @@ internal fun CameraViewModel.startRecording() {
         // preview (torn down above), so this is the only way the saved
         // video keeps that framing instead of snapping back to 1x.
         zoomRatio = effectiveZoomRatioForMode(recordingMode, zoomRatioMutable.value),
-        constantFps = constantFpsMutable.value,
-        constantFpsStabilization = constantFpsStabilizationMutable.value,
-        constantFpsKeyModes = constantFpsKeyModesMutable.value,
+        // Timelapse is always 30 fps and ignores the Video constant-fps contract.
+        constantFps = recordingMode != CameraMode.TIMELAPSE && constantFpsMutable.value,
+        constantFpsStabilization = if (recordingMode == CameraMode.TIMELAPSE) {
+            ConstantFpsStabilization.OFF
+        } else {
+            constantFpsStabilizationMutable.value
+        },
+        constantFpsKeyModes = if (recordingMode == CameraMode.TIMELAPSE) {
+            emptyMap()
+        } else {
+            constantFpsKeyModesMutable.value
+        },
         // The viewfinder's focus lock (long-press) only sets AF regions on the preview session, which
         // is torn down below; carry its settled focus distance into the take so the lens stops hunting.
         lockFocusDistance = lastFocusedDistance.takeIf { focusLockedMutable.value },
@@ -380,35 +391,37 @@ internal fun CameraViewModel.onCamera2RecordingFinalized(outcome: VideoRecording
         return
     }
     viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-        if (!cacheFile.exists()) return@launch
-        val fileToSave = if (recordingMode == CameraMode.TIMELAPSE) {
-            remuxTimelapse(cacheFile, timestamp, timelapseSpeedMutable.value)
-        } else {
-            cacheFile
-        }
-        val savedUri = if (videoCaptureForResult) {
-            val callerUri = videoResultOutputUri
-            if (callerUri != null) {
-                MediaStoreSaver.saveVideoFileToUri(app.contentResolver, callerUri, fileToSave)
+        withSavingMedia {
+            if (!cacheFile.exists()) return@withSavingMedia
+            val fileToSave = if (recordingMode == CameraMode.TIMELAPSE) {
+                remuxTimelapse(cacheFile, timestamp, timelapseSpeedMutable.value)
+            } else {
+                cacheFile
+            }
+            val savedUri = if (videoCaptureForResult) {
+                val callerUri = videoResultOutputUri
+                if (callerUri != null) {
+                    MediaStoreSaver.saveVideoFileToUri(app.contentResolver, callerUri, fileToSave)
+                } else {
+                    saveVideoStaged(displayName, fileToSave)
+                }
             } else {
                 saveVideoStaged(displayName, fileToSave)
             }
-        } else {
-            saveVideoStaged(displayName, fileToSave)
-        }
-        if (savedUri != null) {
-            if (!videoCaptureForResult) {
-                setLastCaptureUri(savedUri)
+            if (savedUri != null) {
+                if (!videoCaptureForResult) {
+                    setLastCaptureUri(savedUri)
+                } else {
+                    onVideoCaptureResult?.invoke(savedUri)
+                }
             } else {
-                onVideoCaptureResult?.invoke(savedUri)
+                Log.error("Camera2Recorder", "Video save returned null for $displayName")
+                com.vayunmathur.library.util.AppMessages.show(
+                    app.getString(com.vayunmathur.camera.R.string.camera_recording_failed)
+                )
             }
-        } else {
-            Log.error("Camera2Recorder", "Video save returned null for $displayName")
-            com.vayunmathur.library.util.AppMessages.show(
-                app.getString(com.vayunmathur.camera.R.string.camera_recording_failed)
-            )
+            fileToSave.delete()
         }
-        fileToSave.delete()
     }
 }
 
@@ -594,12 +607,14 @@ internal fun CameraViewModel.finishPanoramaSweep() {
                 updateLocation()
                 val gpsLocation = if (locationEnabledMutable.value) lastLocation else null
                 val uri = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    panoramaEngine.saveToMediaStore(
-                        jpeg,
-                        info,
-                        saveTargetMutable.value,
-                        gpsLocation,
-                    )
+                    withSavingMedia {
+                        panoramaEngine.saveToMediaStore(
+                            jpeg,
+                            info,
+                            saveTargetMutable.value,
+                            gpsLocation,
+                        )
+                    }
                 }
                 if (uri != null) {
                     Log.status("CameraViewModel", "Panorama saved uri=$uri")

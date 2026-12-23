@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.data.setLastCaptureUri
+import com.vayunmathur.camera.data.withSavingMedia
 import com.vayunmathur.camera.domain.StillFormat
 import com.vayunmathur.camera.domain.StillFormatRouting
 import com.vayunmathur.camera.domain.still.ColorAdjustments
@@ -168,7 +169,7 @@ private fun CameraViewModel.processSingleFrame(
             tag = if (ultraHdrSource) StillSourceTag.ULTRA_HDR_JPEG_R else StillSourceTag.JPEG,
         ),
     )
-    return StillPipeline.processAndSaveStill(this, request)?.uri
+    return withSavingMedia { StillPipeline.processAndSaveStill(this, request)?.uri }
 }
 
 /**

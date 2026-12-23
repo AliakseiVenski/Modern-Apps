@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.vayunmathur.camera.data.setLastCaptureUri
+import com.vayunmathur.camera.data.withSavingMedia
 import com.vayunmathur.camera.domain.still.PixelOrientation
 import com.vayunmathur.camera.platform.still.StillBitmapProcessRequest
 import com.vayunmathur.camera.platform.still.StillPipeline
@@ -100,30 +101,34 @@ internal suspend fun CameraViewModel.mergeNightFrames(frames: List<Bitmap>): Uri
     }
     if (merged != null) {
         frames.forEach { it.recycle() }
-        val saved = StillPipeline.processAndSaveBitmap(
-            this,
-            StillBitmapProcessRequest(
-                bitmap = merged,
-                orientation = PixelOrientation.Upright,
-                format = requestedStillFormat(),
-                meta = captureStillMeta(),
-            ),
-        )
+        val saved = withSavingMedia {
+            StillPipeline.processAndSaveBitmap(
+                this,
+                StillBitmapProcessRequest(
+                    bitmap = merged,
+                    orientation = PixelOrientation.Upright,
+                    format = requestedStillFormat(),
+                    meta = captureStillMeta(),
+                ),
+            )
+        }
         merged.recycle()
         return saved?.uri
     }
     val middle = frames.getOrNull(frames.size / 2)
     val fallbackUri = middle?.let {
         try {
-            StillPipeline.processAndSaveBitmap(
-                this,
-                StillBitmapProcessRequest(
-                    bitmap = it,
-                    orientation = PixelOrientation.Upright,
-                    format = requestedStillFormat(),
-                    meta = captureStillMeta(),
-                ),
-            )?.uri
+            withSavingMedia {
+                StillPipeline.processAndSaveBitmap(
+                    this,
+                    StillBitmapProcessRequest(
+                        bitmap = it,
+                        orientation = PixelOrientation.Upright,
+                        format = requestedStillFormat(),
+                        meta = captureStillMeta(),
+                    ),
+                )?.uri
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Throwable) {

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.data.setLastCaptureUri
+import com.vayunmathur.camera.data.withSavingMedia
 import com.vayunmathur.camera.domain.FlashSetting
 import com.vayunmathur.camera.domain.StillDimensionParser
 import com.vayunmathur.camera.domain.StillDimensions
@@ -144,7 +145,7 @@ internal fun CameraViewModel.saveCamera2Still(still: CapturedStill): Uri? {
         meta = captureStillMeta(tag = still.tag.toStillSourceTag()),
         sourceDimensions = StillDimensions(still.jpegWidth, still.jpegHeight).takeIf { it.isValid },
     )
-    return StillPipeline.processAndSaveStill(this, request)?.uri
+    return withSavingMedia { StillPipeline.processAndSaveStill(this, request)?.uri }
 }
 
 /**

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -202,10 +203,6 @@ internal fun RecordingIndicator(durationSec: Long, modifier: Modifier = Modifier
         spec = Motion.over(500)
     )
 
-    val minutes = durationSec / 60
-    val seconds = durationSec % 60
-    val timeText = "%d:%02d".format(minutes, seconds)
-
     Row(
         modifier = modifier
             .background(Color(0xCC000000), RoundedCornerShape(20.dp))
@@ -220,12 +217,78 @@ internal fun RecordingIndicator(durationSec: Long, modifier: Modifier = Modifier
                 .background(Color.Red, CircleShape)
         )
         Text(
-            text = timeText,
+            text = recordingTimeText(durationSec),
             color = Color.White,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold
         )
     }
+}
+
+/** Timelapse recording indicator: elapsed capture time -> saved video length. */
+@Composable
+internal fun TimelapseRecordingIndicator(
+    durationSec: Long,
+    speed: Int,
+    modifier: Modifier = Modifier,
+) {
+    val dotAlpha = animatedFloat(
+        target = if ((durationSec % 2) == 0L) 1f else 0.3f,
+        spec = Motion.over(500)
+    )
+    val resultSec = if (speed > 0) durationSec / speed else durationSec
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .background(Color(0xCC000000), RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .graphicsLayer { alpha = dotAlpha }
+                    .background(Color.Red, CircleShape)
+            )
+            Text(
+                text = recordingTimeText(durationSec),
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+        Text(
+            text = "→",
+            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.offset(y = (-2).dp),
+        )
+        Row(
+            modifier = Modifier
+                .background(Color(0xCC000000), RoundedCornerShape(20.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = recordingTimeText(resultSec),
+                color = Color.White,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+private fun recordingTimeText(durationSec: Long): String {
+    val minutes = durationSec / 60
+    val seconds = durationSec % 60
+    return "%d:%02d".format(minutes, seconds)
 }
 
 @Composable

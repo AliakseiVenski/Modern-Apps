@@ -229,6 +229,9 @@ fun CameraScreen(
                 qrBottomPadding = qrBottomPadding,
                 isRecording = state.isRecording,
                 recordingDuration = state.recordingDuration,
+                timelapseSpeed = state.timelapseSpeed.takeIf {
+                    state.cameraMode == CameraMode.TIMELAPSE
+                },
                 indicatorTopPadding = indicatorTopPadding,
                 burstActive = state.burstActive,
                 burstCount = state.burstCount,

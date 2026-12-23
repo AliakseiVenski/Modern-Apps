@@ -2,6 +2,7 @@ package com.vayunmathur.camera.platform
 
 import androidx.lifecycle.viewModelScope
 import com.vayunmathur.camera.data.setLastCaptureUri
+import com.vayunmathur.camera.data.withSavingMedia
 import com.vayunmathur.camera.domain.still.PixelOrientation
 import com.vayunmathur.camera.platform.camera2.Camera2Session
 import com.vayunmathur.camera.platform.camera2.DngMetadataAssembler
@@ -77,15 +78,17 @@ internal fun CameraViewModel.tryCaptureCamera2RawNight(): Boolean {
                                 )
                                 try {
                                     withContext(Dispatchers.IO) {
-                                        StillPipeline.processAndSaveBitmap(
-                                            this@tryCaptureCamera2RawNight,
-                                            StillBitmapProcessRequest(
-                                                bitmap = merged,
-                                                orientation = PixelOrientation.Sensor(rotation, mirrorCaptures),
-                                                format = requestedStillFormat(),
-                                                meta = captureStillMeta(),
-                                            ),
-                                        )?.uri
+                                        withSavingMedia {
+                                            StillPipeline.processAndSaveBitmap(
+                                                this@tryCaptureCamera2RawNight,
+                                                StillBitmapProcessRequest(
+                                                    bitmap = merged,
+                                                    orientation = PixelOrientation.Sensor(rotation, mirrorCaptures),
+                                                    format = requestedStillFormat(),
+                                                    meta = captureStillMeta(),
+                                                ),
+                                            )?.uri
+                                        }
                                     }
                                 } finally {
                                     merged.recycle()

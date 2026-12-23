@@ -500,7 +500,14 @@ class Camera2VideoRecordingEngine(
                 onError(IllegalStateException("Custom recorder camera error $error"))
             }
         }
-        val hidden = if (config.constantFps) hiddenSiblingId(manager, cameraId) else null
+        // The hidden recording sibling has no ultra-wide viewing path: its
+        // 0.5x request crops the main sensor, so sub-1x zooms record on the
+        // normal logical camera to keep the wide FOV.
+        val hidden = if (config.constantFps && config.zoomRatio >= 1f) {
+            hiddenSiblingId(manager, cameraId)
+        } else {
+            null
+        }
         if (hidden == null) {
             manager.openCamera(cameraId, stateCallback, cameraHandler)
         } else {

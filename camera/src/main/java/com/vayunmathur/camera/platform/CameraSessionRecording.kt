@@ -78,23 +78,44 @@ internal fun CameraViewModel.resolveVideoPlan(): VideoPlan {
     // fails the capture-session configure, as UHD on a 1080p front lens does.
     val manager = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
     val facing = selectedLensMutable.value?.facing ?: currentLensFacing()
-    val cameraId = manager?.let {
+    val logicalCameraId = manager?.let {
         com.vayunmathur.camera.platform.camera2.CharacteristicsFacade.resolveCamera2Id(it, facing)
     }
-    val snapshot = if (manager != null && cameraId != null) {
+    val logicalSnapshot = if (manager != null && logicalCameraId != null) {
         com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
-            .tryFromCameraManager(manager, cameraId)?.snapshot
+            .tryFromCameraManager(manager, logicalCameraId)?.snapshot
     } else {
         null
     }
+    // At sub-1x zoom record directly on the widest physical lens: the logical
+    // camera's 0.5x path crops the preview/encoder stream combination on the
+    // HAL (viewfinder FOV lost), while the physical ultra-wide sensor is the
+    // source of that 0.5x field of view and stays uncropped at its native
+    // zoom 1x.
+    val widest = if (
+        effectiveZoomRatioForMode(cameraModeMutable.value, zoomRatioMutable.value) < 1f &&
+        manager != null && logicalSnapshot != null && logicalSnapshot.physicalCameraIds.isNotEmpty()
+    ) {
+        logicalSnapshot.physicalCameraIds.mapNotNull { id ->
+            com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
+                .tryFromCameraManager(manager, id)?.snapshot
+        }.minByOrNull { it.focalLengthsMm.firstOrNull() ?: Float.MAX_VALUE }
+    } else {
+        null
+    }
+    val cameraId = widest?.cameraId ?: logicalCameraId
+    val snapshot = widest ?: logicalSnapshot
     val privateSizes = snapshot?.streamConfig
         ?.sizesFor(android.graphics.ImageFormat.PRIVATE).orEmpty()
     val privateFrameSizes = privateSizes.map { FrameSize.from(it) }
     val ladder = listOf(VideoQualityTier.UHD, VideoQualityTier.FHD, VideoQualityTier.HD, VideoQualityTier.SD)
     // 60 fps only when the lens pins that exact AE range and the encoder takes it at this size.
+    // Timelapse always records at 30 fps (60 fps is cropped by the HAL sensor mode and
+    // constant-fps vendor keys are a Video-mode contract).
     val lensTakes60 = snapshot?.aeTargetFpsRanges?.contains(android.util.Range(60, 60)) == true
+    val timelapseMode = cameraModeMutable.value == CameraMode.TIMELAPSE
     fun fpsFor(size: FrameSize) =
-        if (videoFrameRateMutable.value == 60 && lensTakes60 &&
+        if (!timelapseMode && videoFrameRateMutable.value == 60 && lensTakes60 &&
             CodecSupport.supportsVideoFrameRate(mime, size.width, size.height, 60)
         ) 60 else 30
     fun encoderAccepts(tier: VideoQualityTier, size: FrameSize): Boolean =

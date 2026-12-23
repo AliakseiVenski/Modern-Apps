@@ -30,6 +30,7 @@ internal fun BoxScope.CameraStatusIndicators(
     qrBottomPadding: Dp,
     isRecording: Boolean,
     recordingDuration: Long,
+    timelapseSpeed: Int? = null,
     indicatorTopPadding: Dp,
     burstActive: Boolean,
     burstCount: Int,
@@ -51,10 +52,18 @@ internal fun BoxScope.CameraStatusIndicators(
     }
 
     if (isRecording) {
-        RecordingIndicator(
-            durationSec = recordingDuration,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = indicatorTopPadding)
-        )
+        if (timelapseSpeed != null) {
+            TimelapseRecordingIndicator(
+                durationSec = recordingDuration,
+                speed = timelapseSpeed,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = indicatorTopPadding),
+            )
+        } else {
+            RecordingIndicator(
+                durationSec = recordingDuration,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = indicatorTopPadding)
+            )
+        }
     }
 
     if (burstActive) {

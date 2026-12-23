@@ -55,6 +55,7 @@ internal class CameraScreenState(
     val mirrorFront: Boolean,
     val timerDuration: TimerDuration,
     val isCapturing: Boolean,
+    val isSavingMedia: Boolean = false,
     val burstActive: Boolean,
     val burstCount: Int,
     val focusLocked: Boolean,

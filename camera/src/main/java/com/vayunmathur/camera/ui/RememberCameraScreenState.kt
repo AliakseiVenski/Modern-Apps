@@ -46,6 +46,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val mirrorFront by viewModel.mirrorFront.collectAsState()
     val timerDuration by viewModel.timerDuration.collectAsState()
     val isCapturing by viewModel.isCapturing.collectAsState()
+    val isSavingMedia by viewModel.savingMedia.collectAsState()
     val burstActive by viewModel.burstActive.collectAsState()
     val burstCount by viewModel.burstCount.collectAsState()
     val focusLocked by viewModel.focusLocked.collectAsState()
@@ -102,7 +103,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     return remember(
         cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, sloMoQuality, sloMoFhdFps, timelapseSpeed, manualVideoBitrate, videoRecordSize, videoFrameRate, constantFps, awbLock, constantFpsStabilization, audioInputDevice, mirrorFront, isRecording, recordingDuration,
         timerCountdown, qrResult, aspectRatio, zoomRatio, timerDuration,
-        isCapturing, burstActive, burstCount, focusLocked, recordingPaused, micMuted,
+        isCapturing, isSavingMedia, burstActive, burstCount, focusLocked, recordingPaused, micMuted,
         videoSnapshotSupported, lastCaptureUri, gridEnabled, levelEnabled, roll,
         blurStrength, exposureComp, warmth, shadows, exposureTimeIndex, manualIsoIndex,
         isoStops, longExposureProgress, longExposureRemaining, lowLightDetected,
@@ -149,6 +150,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
             mirrorFront = mirrorFront,
             timerDuration = timerDuration,
             isCapturing = isCapturing,
+            isSavingMedia = isSavingMedia,
             burstActive = burstActive,
             burstCount = burstCount,
             focusLocked = focusLocked,
