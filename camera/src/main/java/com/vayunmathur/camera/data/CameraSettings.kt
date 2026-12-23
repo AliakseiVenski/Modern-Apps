@@ -33,11 +33,13 @@ import com.vayunmathur.camera.platform.applyManualControls
 import com.vayunmathur.camera.platform.clearMotionFrames
 import com.vayunmathur.camera.platform.currentCropAspectRatio
 import com.vayunmathur.camera.platform.registerLevelSensor
+import com.vayunmathur.camera.platform.syncOpenGateForMode
 import com.vayunmathur.camera.platform.unregisterLevelSensor
 
 internal fun CameraViewModel.loadSettings() {
     loadCaptureSettings()
     loadPreferenceToggles()
+    syncOpenGateForMode()
     if (levelEnabledMutable.value) registerLevelSensor()
 }
 
@@ -65,7 +67,25 @@ private fun CameraViewModel.loadCaptureSettings() {
     ds.getString("camera_video_resolution")?.let {
         runCatching { videoResolutionMutable.value = VideoQualityTier.valueOf(it) }
     }
-    ds.getString("camera_open_gate")?.let { openGateMutable.value = it.toBoolean() }
+    ds.getString("camera_slomo_quality")?.let {
+        runCatching { sloMoQualityMutable.value = VideoQualityTier.valueOf(it) }
+    }
+    ds.getString("camera_slomo_fhd_fps")?.toIntOrNull()?.let {
+        if (it == 120 || it == 240) sloMoFhdFpsMutable.value = it
+    }
+    ds.getString("camera_timelapse_speed")?.toIntOrNull()?.let {
+        if (it in listOf(5, 10, 30, 50)) timelapseSpeedMutable.value = it
+    }
+    val legacyOpenGate = ds.getString("camera_open_gate")?.toBooleanStrictOrNull()
+    openGateByModeMutable.value = listOf(
+        CameraMode.VIDEO, CameraMode.CINEMATIC, CameraMode.TIMELAPSE,
+    ).associateWith { mode ->
+        ds.getString(openGateKey(mode))?.toBooleanStrictOrNull()
+            ?: when (mode) {
+                CameraMode.VIDEO -> legacyOpenGate ?: false
+                else -> true
+            }
+    }
     ds.getString("camera_video_look_enabled")?.let { videoLookEnabledMutable.value = it.toBoolean() }
     videoLookMutable.value = VideoLook.decode(ds.getString("camera_video_look"))
     lensEvOffsetsMutable.value = LensEvOffsets.decode(ds.getString("camera_lens_ev_offsets"))
@@ -310,10 +330,31 @@ fun CameraViewModel.setVideoResolution(tier: VideoQualityTier) {
     viewModelScope.launch { ds.setString("camera_video_resolution", tier.name) }
 }
 
-fun CameraViewModel.setOpenGate(enabled: Boolean) {
-    openGateMutable.value = enabled
-    viewModelScope.launch { ds.setString("camera_open_gate", enabled.toString()) }
+fun CameraViewModel.setSlomoQuality(tier: VideoQualityTier) {
+    sloMoQualityMutable.value = tier
+    viewModelScope.launch { ds.setString("camera_slomo_quality", tier.name) }
 }
+
+fun CameraViewModel.setSlomoFhdFps(fps: Int) {
+    val clamped = if (fps == 120) 120 else 240
+    sloMoFhdFpsMutable.value = clamped
+    viewModelScope.launch { ds.setString("camera_slomo_fhd_fps", clamped.toString()) }
+}
+
+fun CameraViewModel.setTimelapseSpeed(speed: Int) {
+    val clamped = if (speed in listOf(5, 10, 30, 50)) speed else 10
+    timelapseSpeedMutable.value = clamped
+    viewModelScope.launch { ds.setString("camera_timelapse_speed", clamped.toString()) }
+}
+
+fun CameraViewModel.setOpenGate(enabled: Boolean) {
+    val owner = com.vayunmathur.camera.platform.openGateOwnerMode(cameraModeMutable.value)
+    openGateByModeMutable.value = openGateByModeMutable.value + (owner to enabled)
+    openGateMutable.value = enabled
+    viewModelScope.launch { ds.setString(openGateKey(owner), enabled.toString()) }
+}
+
+private fun openGateKey(mode: CameraMode) = "camera_open_gate_${mode.name}"
 
 /** [mbps] null restores Auto for [tier]. */
 fun CameraViewModel.setManualVideoBitrate(tier: VideoQualityTier, mbps: Int?) {

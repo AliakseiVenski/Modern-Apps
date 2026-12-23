@@ -43,6 +43,9 @@ import com.vayunmathur.camera.data.setAwbLock
 import com.vayunmathur.camera.data.setConstantFps
 import com.vayunmathur.camera.data.setConstantFpsStabilization
 import com.vayunmathur.camera.data.setFlashMode
+import com.vayunmathur.camera.data.setSlomoFhdFps
+import com.vayunmathur.camera.data.setSlomoQuality
+import com.vayunmathur.camera.data.setTimelapseSpeed
 import com.vayunmathur.camera.platform.setQrResult
 import com.vayunmathur.camera.data.setTimerDuration
 import com.vayunmathur.camera.data.setVideoFrameRate
@@ -236,7 +239,8 @@ fun CameraScreen(
             // Video quick-settings: a click-away scrim under the panel. While the
             // panel is open the viewfinder's tap-to-focus stays armed underneath,
             // but the scrim swallows the tap and closes instead.
-            if (showQuickSettings && state.cameraMode == CameraMode.VIDEO) {
+            if (showQuickSettings && (state.cameraMode == CameraMode.VIDEO || state.cameraMode == CameraMode.SLOW_MO ||
+                    state.cameraMode == CameraMode.TIMELAPSE)) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -245,7 +249,31 @@ fun CameraScreen(
                             indication = null,
                         ) { showQuickSettings = false },
                 )
-                CameraQuickSettingsPanel(
+                if (state.cameraMode == CameraMode.SLOW_MO) {
+                    SloMoQuickSettingsPanel(
+                        resolution = state.sloMoQuality,
+                        fps = state.sloMoFps,
+                        onResolutionChange = { viewModel.setSlomoQuality(it) },
+                        onFpsChange = { viewModel.setSlomoFhdFps(it) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(
+                                end = 16.dp,
+                                bottom = with(LocalDensity.current) { bottomControlsPx.toDp() } + 16.dp,
+                            ),
+                    )
+                } else if (state.cameraMode == CameraMode.TIMELAPSE) {
+                    TimelapseQuickSettingsPanel(
+                        speed = state.timelapseSpeed,
+                        onSpeedChange = { viewModel.setTimelapseSpeed(it) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(
+                                end = 16.dp,
+                                bottom = with(LocalDensity.current) { bottomControlsPx.toDp() } + 16.dp,
+                            ),
+                    )
+                } else CameraQuickSettingsPanel(
                     videoFrameRate = state.videoFrameRate,
                     onVideoFrameRateChange = { viewModel.setVideoFrameRate(it) },
                     videoResolution = state.videoResolution,

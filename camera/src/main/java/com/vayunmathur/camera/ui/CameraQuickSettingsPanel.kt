@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -164,12 +165,13 @@ internal fun CameraQuickSettingsPanel(
 }
 
 @Composable
-private fun <T> QuickPill(
+internal fun <T> QuickPill(
     options: List<T>,
     selected: T,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     equalOptionWidth: Boolean = false,
+    enabled: Boolean = true,
 ) {
     val labels = options.map { it to label(it) }
     val textMeasurer = rememberTextMeasurer()
@@ -185,6 +187,7 @@ private fun <T> QuickPill(
     }
     Row(
         modifier = Modifier
+            .alpha(if (enabled) 1f else 0.45f)
             .clip(CircleShape)
             .border(0.75.dp, Color(0xFF707070), CircleShape)
             .padding(2.dp),
@@ -198,7 +201,7 @@ private fun <T> QuickPill(
                         else Color.Transparent,
                         CircleShape,
                     )
-                    .clickable { onSelect(option) }
+                    .clickable(enabled = enabled) { onSelect(option) }
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {

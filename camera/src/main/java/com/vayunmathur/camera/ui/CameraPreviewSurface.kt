@@ -89,6 +89,13 @@ internal fun CameraPreviewSurface(
             Camera2SloMoPreview(
                 cameraId = sloMoCamera2Id,
                 lensFacing = state.selectedLens?.facing,
+                sloMoQuality = state.sloMoQuality,
+                sloMoBitrateMbps = state.sloMoManualBitrateMbps,
+                sloMoFps = state.sloMoFps,
+                videoCodec = state.videoCodec,
+                onEncoderCodecChanged = { codec ->
+                    viewModel.sloMoEncoderCodecMutable.value = codec
+                },
                 onSessionChanged = { session ->
                     viewModel.registerCamera2HighSpeedSession(session)
                 },

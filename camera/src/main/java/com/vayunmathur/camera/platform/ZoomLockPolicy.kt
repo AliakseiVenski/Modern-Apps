@@ -10,10 +10,12 @@ internal const val ZOOM_LOCK_RATIO = 1f
  * these modes ignore the stored zoom ratio entirely: entering one applies
  * [ZOOM_LOCK_RATIO] to the live session, and leaving one resumes the
  * stored ratio (it is never overwritten while locked — see
- * `CameraControls.restoreZoom`).
+ * `CameraControls.restoreZoom`). SLOMO joins the lock: its constrained
+ * high-speed session opens the fixed physical sensor and has no zoom path,
+ * so its lens picker stays hidden.
  */
 internal fun CameraMode.isZoomLockedTo1x(): Boolean =
-    this == CameraMode.PANORAMA || this == CameraMode.PHOTOSPHERE
+    this == CameraMode.PANORAMA || this == CameraMode.PHOTOSPHERE || this == CameraMode.SLOW_MO
 
 /** The zoom ratio to apply/show for [mode]: locked modes always get 1x. */
 internal fun effectiveZoomRatioForMode(mode: CameraMode, storedZoomRatio: Float): Float =

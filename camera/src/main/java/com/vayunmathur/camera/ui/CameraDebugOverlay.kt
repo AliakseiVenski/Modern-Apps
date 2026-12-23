@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vayunmathur.camera.R
 import com.vayunmathur.camera.domain.VideoQualityTier
+import com.vayunmathur.camera.platform.CameraMode
 import com.vayunmathur.camera.platform.CameraViewModel
 import com.vayunmathur.camera.platform.SessionRecordingEngine
+import com.vayunmathur.camera.platform.VideoCodec
 import com.vayunmathur.library.ui.Text
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -48,15 +50,34 @@ fun CameraDebugOverlay(viewModel: CameraViewModel, modifier: Modifier = Modifier
     if (!enabled) return
     val info by produceState(DebugInfo(null, 0, null, null, null, null, null, null)) {
         while (true) {
+            val sloMo = viewModel.cameraModeMutable.value == CameraMode.SLOW_MO
+            val sloMoQuality = viewModel.sloMoQualityMutable.value
             value = DebugInfo(
                 measuredFps = viewModel.frameRateMeter.fps.value.takeIf { it > 0 },
                 targetFps = viewModel.videoFrameRateMutable.value,
                 exposureNanos = viewModel.lastAeExposureNanos,
                 iso = viewModel.lastAeIso,
                 focalLengthMm = viewModel.lastFocalLengthMm,
-                resolution = viewModel.boundVideoQualityTier,
-                codec = viewModel.videoCodecMutable.value.name,
-                bitrateMbps = viewModel.boundVideoBitrateBps?.let { it / 1_000_000 },
+                resolution = if (sloMo) sloMoQuality else viewModel.boundVideoQualityTier,
+                codec = if (sloMo) {
+                    (viewModel.sloMoEncoderCodecMutable.value ?: VideoCodec.AVC).name
+                } else {
+                    viewModel.videoCodecMutable.value.name
+                },
+                bitrateMbps = if (sloMo) {
+                    sloMoOutputBitrateMbps(
+                        sloMoQuality,
+                        viewModel.manualVideoBitrateMutable.value[sloMoQuality],
+                    )
+                } else {
+                    val recording = viewModel.isRecording.value
+                    val live = if (recording) {
+                        viewModel.boundVideoBitrateBps ?: viewModel.plannedVideoBitrateBps
+                    } else {
+                        viewModel.plannedVideoBitrateBps ?: viewModel.boundVideoBitrateBps
+                    }
+                    live?.let { it / 1_000_000 }
+                },
                 focusDiopters = viewModel.lastLensFocusDistance,
                 awbKelvin = viewModel.lastAwbKelvin,
                 recordedBytes = if (viewModel.isRecording.value) {

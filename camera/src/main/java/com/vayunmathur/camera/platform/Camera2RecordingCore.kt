@@ -142,14 +142,25 @@ class Camera2RecordingCore(
                     MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
                 )
                 setInteger(MediaFormat.KEY_BIT_RATE, initialBitrateBps())
-                // The encoder is told the rate frames actually arrive
-                // (capture rate for slo-mo): at the playback rate it
-                // frame-drops the high-speed stream down to a fraction
-                // of the captured frames (device-proven). Playback
-                // timing is carried by the muxed PTS, not this field.
-                setInteger(MediaFormat.KEY_FRAME_RATE, maxOf(config.fps, config.captureFps))
-                if (config.captureFps != config.fps) {
+                if (config.captureFps > config.fps) {
+                    // Stock slo-mo encoder contract (device media metrics):
+                    // playback frame rate with capture/operating rate at the
+                    // capture fps. Without operating-rate and with the
+                    // playback rate set to the capture rate the QTI encoder
+                    // stalls on input buffers and the HAL drops ~25% of a
+                    // 240 fps stream (~180 fps); KEY_BIT_RATE stays in the
+                    // playback domain (KEY_CAPTURE_RATE stretches the output
+                    // timeline by capture/playback).
+                    setInteger(MediaFormat.KEY_FRAME_RATE, config.fps)
                     setInteger(MediaFormat.KEY_CAPTURE_RATE, config.captureFps)
+                    setInteger(MediaFormat.KEY_OPERATING_RATE, config.captureFps)
+                    setInteger(MediaFormat.KEY_PRIORITY, 0)
+                    setInteger(
+                        MediaFormat.KEY_BITRATE_MODE,
+                        android.media.MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR,
+                    )
+                } else {
+                    setInteger(MediaFormat.KEY_FRAME_RATE, maxOf(config.fps, config.captureFps))
                 }
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, config.iFrameIntervalSec)
                 if (look != null) {
@@ -160,6 +171,7 @@ class Camera2RecordingCore(
                 }
             }
         val configured = MediaCodec.createEncoderByType(config.videoMime).apply {
+            Log.status("Camera2Recorder", "video encoder ${name} mime=${config.videoMime} ${config.width}x${config.height} fps=${config.fps} captureFps=${config.captureFps} bitrate=${initialBitrateBps()} format=$videoFormat")
             configure(videoFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         }
         videoCodec = configured
@@ -268,8 +280,14 @@ class Camera2RecordingCore(
         drainThread = Thread({
             val bufferInfo = MediaCodec.BufferInfo()
             var flushDeadlineMs = -1L
+            val highRate = config.captureFps > config.fps
             while (true) {
-                if (!videoEosReceived) drainCodec(videoCodec, isVideo = true, bufferInfo)
+                if (!videoEosReceived) {
+                    drainCodec(
+                        videoCodec, isVideo = true, info = bufferInfo,
+                        timeoutUs = if (highRate) HFR_DRAIN_TIMEOUT_US else 0L,
+                    )
+                }
                 if (!audioEosReceived) drainCodec(audioCodec, isVideo = false, bufferInfo)
                 if (!draining) {
                     val audioDone = audioEosReceived || audioCodec == null || !hasAudioTrack
@@ -278,6 +296,7 @@ class Camera2RecordingCore(
                     if (flushDeadlineMs < 0L) flushDeadlineMs = now + DRAIN_FLUSH_DEADLINE_MS
                     if (now >= flushDeadlineMs) break
                 }
+                if (highRate) continue
                 try {
                     Thread.sleep(DRAIN_POLL_MS)
                 } catch (_: InterruptedException) {
@@ -287,11 +306,16 @@ class Camera2RecordingCore(
         }, "Camera2RecorderDrain").apply { start() }
     }
 
-    private fun drainCodec(codec: MediaCodec?, isVideo: Boolean, info: MediaCodec.BufferInfo) {
+    private fun drainCodec(
+        codec: MediaCodec?,
+        isVideo: Boolean,
+        info: MediaCodec.BufferInfo,
+        timeoutUs: Long = 0L,
+    ) {
         codec ?: return
         while (true) {
             val index = try {
-                codec.dequeueOutputBuffer(info, 0)
+                codec.dequeueOutputBuffer(info, timeoutUs)
             } catch (_: IllegalStateException) {
                 if (isVideo) videoEosReceived = true else audioEosReceived = true
                 return
@@ -654,6 +678,7 @@ class Camera2RecordingCore(
         private const val AUDIO_BYTES_PER_SAMPLE = 2
         private const val AUDIO_DEQUEUE_TIMEOUT_US = 10_000L
         private const val DRAIN_POLL_MS = 5L
+        private const val HFR_DRAIN_TIMEOUT_US = 5_000L
         private const val DRAIN_FLUSH_DEADLINE_MS = 1_500L
         const val DRAIN_JOIN_TIMEOUT_MS = 2_000L
     }

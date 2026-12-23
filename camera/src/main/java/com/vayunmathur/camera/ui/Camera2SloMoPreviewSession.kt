@@ -7,14 +7,14 @@ import com.vayunmathur.camera.platform.Camera2RecordingCore
 import com.vayunmathur.camera.platform.camera2.AndroidCamera2Driver
 import com.vayunmathur.camera.platform.camera2.Camera2Executor
 import com.vayunmathur.camera.platform.camera2.Camera2HighSpeedSession
-import com.vayunmathur.camera.platform.camera2.Camera2IdResolution
-import com.vayunmathur.camera.platform.camera2.Camera2IdResolver
-import com.vayunmathur.camera.platform.camera2.CharacteristicsFacade
+import com.vayunmathur.camera.platform.camera2.HighSpeedCameraResolution
 import com.vayunmathur.camera.platform.camera2.HighSpeedPlanner
+import com.vayunmathur.camera.platform.camera2.resolveHighSpeedCamera
 import com.vayunmathur.camera.platform.camera2.OnceErrorReporter
 import com.vayunmathur.camera.platform.camera2.PreviewSurfaceBridge
 import com.vayunmathur.camera.platform.camera2.PreviewSurfaceEvent
 import com.vayunmathur.camera.platform.camera2.RecordingSessionOwnership
+import com.vayunmathur.camera.platform.camera2.sloMoOutputIsStretched
 import com.vayunmathur.camera.platform.toCustomRecordingConfig
 import com.vayunmathur.library.log.Log
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +23,13 @@ import kotlinx.coroutines.withContext
 internal class Camera2SloMoPreviewSession(
     private val context: Context,
     private val lensFacing: LensFacing?,
+    private val sloMoQuality: com.vayunmathur.camera.domain.VideoQualityTier =
+        com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+    private val sloMoBitrateMbps: Int? = null,
+    private val sloMoFps: Int = 240,
+    private val videoCodec: com.vayunmathur.camera.platform.VideoCodec =
+        com.vayunmathur.camera.platform.CodecSupport.defaultVideoCodec,
+    private val onEncoderCodec: (com.vayunmathur.camera.platform.VideoCodec) -> Unit = {},
     onError: (String) -> Unit = {},
 ) {
     val executor = Camera2Executor("Camera2SloMoPreview-${lensFacing?.name ?: "unknown"}")
@@ -32,6 +39,8 @@ internal class Camera2SloMoPreviewSession(
     @Volatile private var core: Camera2RecordingCore? = null
     @Volatile private var resolvedCameraId: String? = null
     @Volatile private var selection: com.vayunmathur.camera.platform.camera2.HighSpeedSelection? = null
+    @Volatile private var encoderMime: String = android.media.MediaFormat.MIMETYPE_VIDEO_AVC
+    @Volatile private var sensorOrientationDegrees: Int = 0
     /** Muxer orientation hint for the next recording, set at record press. */
     @Volatile private var orientationDegrees: Int = 0
     @Volatile private var lastPreviewSurface: android.view.Surface? = null
@@ -49,12 +58,18 @@ internal class Camera2SloMoPreviewSession(
         surface: android.view.Surface,
     ) {
         // Constrained high-speed sessions reject outputs outside the HFR size list.
-        selection?.let { bridge.setDefaultBufferSize(it.size.width, it.size.height) }
+        // The viewfinder stream stays at 1080p even when recording 4K (the stock
+        // camera pairs a 1080p preview with its 4K encoder stream too).
+        selection?.let { sel ->
+            val preview =
+                if (sel.size.area > PREVIEW_MAX_SIZE.area) PREVIEW_MAX_SIZE else sel.size
+            bridge.setPreviewStream(preview, sensorOrientationDegrees, lensFacing)
+        }
         val encoderSurface = liveCore.prepareEncoderSurface()
         if (encoderSurface == null) {
             errorGate.report("slo-mo encoder surface unavailable")
         } else {
-            liveSession.open(cameraId, encoderSurface, surface)
+            liveSession.open(cameraId, encoderSurface, surface, selection)
         }
     }
 
@@ -92,47 +107,38 @@ internal class Camera2SloMoPreviewSession(
                     pendingInitError = "Camera2 slo-mo preview init failed for facing $lensFacing: no CameraManager"
                     return@withContext
                 }
-                when (
-                    val resolution = Camera2IdResolver.resolve(
-                        lensFacing,
-                        CharacteristicsFacade.cameraIdFacings(manager),
-                    )
-                ) {
-                    is Camera2IdResolution.Unavailable -> pendingInitError = resolution.reason
-                    is Camera2IdResolution.Resolved -> {
+                when (val resolution = resolveHighSpeedCamera(manager, lensFacing)) {
+                    is HighSpeedCameraResolution.Unavailable -> pendingInitError = resolution.reason
+                    is HighSpeedCameraResolution.Resolved -> {
                         resolvedCameraId = resolution.cameraId
-                        val facade = CharacteristicsFacade.tryFromCameraManager(
-                            manager, resolution.cameraId,
-                        )
-                        if (facade == null) {
-                            pendingInitError =
-                                "Camera2 slo-mo preview init failed for facing $lensFacing: " +
-                                    "getCameraCharacteristics failed for Camera2 id ${resolution.cameraId}"
-                            return@withContext
-                        }
-                        val selection = HighSpeedPlanner.select(facade.snapshot)
+                        sensorOrientationDegrees = resolution.snapshot.sensorOrientationDegrees
+                        val selection = HighSpeedPlanner.select(resolution.snapshot, sloMoQuality, sloMoFps)
                         if (selection == null) {
                             pendingInitError = "no constrained high-speed slo-mo point " +
                                 "(id=${resolution.cameraId} facing=$lensFacing " +
-                                "snapshotFacing=${facade.snapshot.lensFacing} " +
-                                "constrained=${facade.snapshot.supportsConstrainedHighSpeedVideo})"
+                                "snapshotFacing=${resolution.snapshot.lensFacing} " +
+                                "constrained=${resolution.snapshot.supportsConstrainedHighSpeedVideo})"
                             return@withContext
                         }
                         this@Camera2SloMoPreviewSession.selection = selection
+                        val mime = com.vayunmathur.camera.platform.resolveSloMoMime(videoCodec, selection)
+                        encoderMime = mime
+                        onEncoderCodec(com.vayunmathur.camera.platform.videoCodecForMime(mime))
+                        Log.status("Camera2SloMoPreview", "slo-mo encoder mime=$mime (setting=${videoCodec.name})")
                         val driver = AndroidCamera2Driver(
                             manager,
                             android.os.Handler(executor.looper),
                         )
                         builtCore = Camera2RecordingCore(
-                            config = selection.toCustomRecordingConfig()
+                            config = selection.toCustomRecordingConfig(mime)
                                 .copy(audioEnabled = false),
-                            initialBitrateBps = { SLOMO_PREVIEW_BITRATE_BPS },
+                            initialBitrateBps = { resolvedBitrateBps() },
                             ownership = RecordingSessionOwnership.EXTERNALLY_OWNED,
                         )
                         built = Camera2HighSpeedSession(
                             driver = driver,
                             executor = executor,
-                            snapshot = facade.snapshot,
+                            snapshot = resolution.snapshot,
                             listener = object : Camera2HighSpeedSession.Listener {
                                 override fun onError(message: String) {
                                     Log.status("Camera2SloMoPreview", message)
@@ -185,6 +191,7 @@ internal class Camera2SloMoPreviewSession(
         try {
             liveCore.setupMuxerAndAudio(file, orientationDegrees)
             liveCore.startVideoCodec()
+            liveSession.startRecording()
             liveCore.markSessionStreaming()
             liveCore.startDrain()
         } catch (e: Exception) {
@@ -225,7 +232,7 @@ internal class Camera2SloMoPreviewSession(
                 liveCore.finishMuxer()
                 val validation =
                     com.vayunmathur.camera.platform.Camera2VideoRecordingEngine.validateOutput(file)
-                ok = validation.readable && sloMoOutputStretched(file, wallMs)
+                ok = validation.readable && sloMoOutputIsStretched(file, selection, wallMs)
                 Log.debug(
                     "Camera2SloMoPreview",
                     "slo-mo finalized readable=${validation.readable} stretchedOk=$ok wallMs=$wallMs",
@@ -237,49 +244,6 @@ internal class Camera2SloMoPreviewSession(
                 callback(file, ok)
             }
         }, "Camera2SloMoFinalize").start()
-    }
-
-    /**
-     * Piece-6 read-back: walk the muxed video samples and prove slow playback
-     * via [com.vayunmathur.camera.platform.camera2.SloMoStretchMath].
-     */
-    private fun sloMoOutputStretched(file: java.io.File, wallMs: Long): Boolean {
-        val sel = selection ?: return false
-        val extractor = android.media.MediaExtractor()
-        return try {
-            extractor.setDataSource(file.absolutePath)
-            var videoTrack = -1
-            for (i in 0 until extractor.trackCount) {
-                val mime = extractor.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME) ?: continue
-                if (mime.startsWith("video/")) { videoTrack = i; break }
-            }
-            if (videoTrack < 0) return false
-            extractor.selectTrack(videoTrack)
-            var frames = 0
-            var firstPtsUs = -1L
-            var lastPtsUs = -1L
-            while (true) {
-                val pts = extractor.sampleTime
-                if (pts < 0) break
-                if (firstPtsUs < 0) firstPtsUs = pts
-                lastPtsUs = pts
-                frames++
-                if (!extractor.advance()) break
-            }
-            com.vayunmathur.camera.platform.camera2.SloMoStretchMath.isStretched(
-                frameCount = frames,
-                firstPtsUs = firstPtsUs,
-                lastPtsUs = lastPtsUs,
-                playbackFps = sel.playbackFps,
-                captureFps = sel.captureFps,
-                wallDurationMs = wallMs,
-            )
-        } catch (e: Exception) {
-            Log.error("Camera2SloMoPreview", "slo-mo read-back failed", e)
-            false
-        } finally {
-            extractor.release()
-        }
     }
 
     /**
@@ -306,8 +270,8 @@ internal class Camera2SloMoPreviewSession(
             return
         }
         val fresh = Camera2RecordingCore(
-            config = sel.toCustomRecordingConfig().copy(audioEnabled = false),
-            initialBitrateBps = { SLOMO_PREVIEW_BITRATE_BPS },
+            config = sel.toCustomRecordingConfig(encoderMime).copy(audioEnabled = false),
+            initialBitrateBps = { resolvedBitrateBps() },
             ownership = RecordingSessionOwnership.EXTERNALLY_OWNED,
         )
         core = fresh
@@ -316,7 +280,7 @@ internal class Camera2SloMoPreviewSession(
         if (liveSession != null && cameraId != null && previewSurface != null && previewSurface.isValid && !closed) {
             val encoderSurface = fresh.prepareEncoderSurface()
             if (encoderSurface != null) {
-                runCatching { liveSession.open(cameraId, encoderSurface, previewSurface) }
+                runCatching { liveSession.open(cameraId, encoderSurface, previewSurface, sel) }
             }
         }
     }
@@ -337,8 +301,32 @@ internal class Camera2SloMoPreviewSession(
         executor.shutdown()
     }
 
+    /**
+     * Manual slider value wins; Auto falls back to a per-tier constant.
+     * KEY_BIT_RATE is in the playback timeline: the encoder's
+     * KEY_CAPTURE_RATE / KEY_FRAME_RATE contract stretches the output
+     * timeline by captureFps/playbackFps, so the saved file's average
+     * bitrate matches this value directly.
+     */
+    private fun resolvedBitrateBps(): Int =
+        sloMoOutputBitrateMbps(sloMoQuality, sloMoBitrateMbps) *
+            com.vayunmathur.camera.domain.ManualVideoBitrate.BITS_PER_MBPS
+
     private companion object {
-        const val SLOMO_PREVIEW_BITRATE_BPS = 20_000_000
         const val EOS_STOP_WAIT_MS = 500L
+        val PREVIEW_MAX_SIZE = com.vayunmathur.camera.platform.camera2.FrameSize(1920, 1080)
     }
+}
+
+/**
+ * Saved-file target average bitrate for a slo-mo take: the manual slider value
+ * for the tier, or the per-tier Auto fallback (4K frames need far more than
+ * the 1080p-era 20 Mbps; FHD keeps that budget).
+ */
+internal fun sloMoOutputBitrateMbps(
+    quality: com.vayunmathur.camera.domain.VideoQualityTier,
+    manualMbps: Int?,
+): Int = manualMbps ?: when (quality) {
+    com.vayunmathur.camera.domain.VideoQualityTier.FHD -> 20
+    else -> 40
 }

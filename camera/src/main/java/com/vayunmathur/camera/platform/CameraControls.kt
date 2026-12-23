@@ -174,6 +174,28 @@ fun CameraViewModel.updateZoomLevels(minZoom: Float, maxZoom: Float) {
  * path, so a plain tap also persists; the focus ring UI reflects it).
  */
 fun CameraViewModel.tapToFocusAt(xFraction: Float, yFraction: Float, locked: Boolean): Boolean {
+    if (cameraModeMutable.value == CameraMode.SLOW_MO) {
+        val highSpeed = activeCamera2HighSpeedSession ?: run {
+            Log.status("TapToFocus", "slo-mo focus requested with no live high-speed session (locked=$locked); tap dropped")
+            return false
+        }
+        highSpeed.tapToFocus(
+            xFraction,
+            yFraction,
+            mirrored = currentLensFacing() == com.vayunmathur.camera.domain.LensFacing.FRONT,
+        )
+        focusLockedMutable.value = locked
+        // Release the tap region after the hold so continuous AF returns to
+        // stock full-frame metering instead of staying stuck on the tap point.
+        val generation = ++focusTapGeneration
+        viewModelScope.launch {
+            delay(TAP_FOCUS_HOLD_MS)
+            if (generation == focusTapGeneration && activeCamera2HighSpeedSession === highSpeed) {
+                highSpeed.clearMetering()
+            }
+        }
+        return true
+    }
     val session = activeCamera2Session ?: run {
         Log.status("TapToFocus", "focus requested with no live Camera2 session (locked=$locked); tap dropped")
         return false
@@ -199,10 +221,13 @@ private fun CameraViewModel.releaseTapScanLater(session: Camera2Session, generat
         val end = android.os.SystemClock.elapsedRealtime() + TAP_FOCUS_HOLD_MS
         while (android.os.SystemClock.elapsedRealtime() < end) {
             delay(TAP_FOCUS_POLL_MS)
+            if (session !== activeCamera2Session) return@launch
             if (generation != focusTapGeneration || focusLockedMutable.value) return@launch
             if (android.os.SystemClock.elapsedRealtime() - lastFrameMs > TAP_FOCUS_STALL_MS) break
         }
-        if (generation == focusTapGeneration && !focusLockedMutable.value) session.releaseTapScan()
+        if (session === activeCamera2Session && generation == focusTapGeneration && !focusLockedMutable.value) {
+            session.releaseTapScan()
+        }
     }
 }
 
@@ -222,7 +247,9 @@ private fun CameraViewModel.lockFocusOnceSettled(session: Camera2Session, genera
             lastFocusedAtMs < tappedAt + FOCUS_LOCK_SETTLE_AFTER_TAP_MS
         ) {
             delay(FOCUS_LOCK_POLL_MS)
+            if (session !== activeCamera2Session) return@launch
         }
+        if (session !== activeCamera2Session) return@launch
         if (generation != focusTapGeneration || !focusLockedMutable.value) return@launch
         lastFocusedDistance?.let { session.lockFocusDistance(it) }
     }
@@ -243,10 +270,12 @@ fun CameraViewModel.lockFocusAndMeteringAt(xFraction: Float, yFraction: Float): 
 /** Returns metering to the session's default continuous AF/AE. */
 internal fun CameraViewModel.fallbackToDefaultMetering() {
     activeCamera2Session?.clearMetering()
+    activeCamera2HighSpeedSession?.clearMetering()
 }
 
 fun CameraViewModel.clearFocusLock() {
     activeCamera2Session?.clearMetering()
+    activeCamera2HighSpeedSession?.clearMetering()
     focusLockedMutable.value = false
 }
 

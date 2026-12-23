@@ -40,6 +40,13 @@ import kotlinx.coroutines.delay
 internal fun Camera2SloMoPreview(
     cameraId: String,
     lensFacing: LensFacing?,
+    sloMoQuality: com.vayunmathur.camera.domain.VideoQualityTier =
+        com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+    sloMoBitrateMbps: Int? = null,
+    sloMoFps: Int = 240,
+    videoCodec: com.vayunmathur.camera.platform.VideoCodec =
+        com.vayunmathur.camera.platform.CodecSupport.defaultVideoCodec,
+    onEncoderCodecChanged: (com.vayunmathur.camera.platform.VideoCodec?) -> Unit = {},
     onSessionChanged: (Camera2HighSpeedSession?) -> Unit = {},
     onControlChanged: (com.vayunmathur.camera.platform.SloMoRecordingControl?) -> Unit = {},
     onError: (String) -> Unit = {},
@@ -48,8 +55,11 @@ internal fun Camera2SloMoPreview(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val sessionHolder = remember(lensFacing) {
-        Camera2SloMoPreviewSession(context, lensFacing, onError)
+    val sessionHolder = remember(lensFacing, sloMoQuality, sloMoBitrateMbps, sloMoFps, videoCodec) {
+        Camera2SloMoPreviewSession(
+            context, lensFacing, sloMoQuality, sloMoBitrateMbps, sloMoFps, videoCodec,
+            onEncoderCodecChanged, onError,
+        )
     }
     var session by remember(sessionHolder) { mutableStateOf<Camera2HighSpeedSession?>(null) }
     var textureView by remember { mutableStateOf<TextureView?>(null) }
@@ -58,6 +68,7 @@ internal fun Camera2SloMoPreview(
         onDispose {
             onControlChanged(null)
             onSessionChanged(null)
+            onEncoderCodecChanged(null)
             sessionHolder.close()
         }
     }

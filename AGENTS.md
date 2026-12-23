@@ -96,6 +96,7 @@ The backend (relay server for findfamily/everysync/office/voxels) lives outside 
 - detekt rules live in `detekt.yml` (ui/domain/odf/service scoping rationale inline). Fix code, not config, to green a module.
 
 ## 3. Verify (slice touched, never whole repo)
+Never run `:module:lint` (or `lintVital`/`./check`) until the user reports the feature works on device. Build, install, and verify the behavior first; lint only after that confirmation.
 ```
 ./gradlew :<module>:compileDevKotlin -PformFactor=phone
 ./gradlew :<module>:lint -PformFactor=phone

@@ -90,6 +90,9 @@ data class ResolvedHighSpeedParams(
     val afMode: Int,
     /** `FLASH_MODE` (`CameraMetadata.FLASH_MODE_*`); slo-mo never flashes. */
     val flashMode: Int,
+    /** Tap metering regions; empty keeps the stock zero-weight full-frame regions. */
+    val afRegions: List<MeteringRegion> = emptyList(),
+    val aeRegions: List<MeteringRegion> = emptyList(),
 )
 
 object HighSpeedPlanner {
@@ -97,8 +100,22 @@ object HighSpeedPlanner {
     /** Playback rate of the slo-mo MP4, matching the CameraX contract. */
     const val PLAYBACK_FPS: Int = 30
 
-    /** Minimum capture rate that counts as true slo-mo (mirrors CameraX HFR). */
-    const val MIN_CAPTURE_FPS: Int = 60
+    /**
+     * Capture-rate ceiling for 4K (and non-FHD) slo-mo operating points. The
+     * stock camera offers 240 fps only at FHD, never at 4K. 240 fps at FHD
+     * holds its exact rate once the encoder is configured with the stock
+     * contract (`KEY_FRAME_RATE = playbackFps`, `KEY_CAPTURE_RATE` and
+     * `KEY_OPERATING_RATE` at capture fps); see
+     * [com.vayunmathur.camera.platform.Camera2RecordingCore]. Lenses without
+     * a fixed <= ceiling range fall back to their best available point.
+     */
+    const val MAX_CAPTURE_FPS: Int = 120
+
+    /** FHD-only ceiling: 240 fps is supported at FHD only. */
+    const val MAX_CAPTURE_FPS_FHD: Int = 240
+
+    /** Minimum capture rate that counts as true slo-mo. */
+    const val MIN_CAPTURE_FPS: Int = 120
 
     /**
      * Every usable (size, fixed range) candidate in the snapshot. A range
@@ -125,15 +142,64 @@ object HighSpeedPlanner {
     }
 
     /**
-     * The operating point to record at: highest capture fps first (240
-     * over 120, as the CameraX ladder tries ranges highest-first), then
-     * largest area, then width/height for determinism. Null when the lens
-     * offers no honest slo-mo point — the caller stays on CameraX.
+     * The operating point to record at: the highest fixed capture rate up
+     * to [MAX_CAPTURE_FPS] (faster points drop frames on the Motorola HAL),
+     * then largest area, then width/height for determinism; a lens with no
+     * fixed range at or below the ceiling falls back to its best point.
+     * Null when the lens offers no honest slo-mo point — the caller stays
+     * on CameraX. [quality] narrows the candidates to its frame size first;
+     * a lens offering no fixed range at that size falls back through the
+     * ceiling and then the full candidate list, so every resolution choice
+     * still binds when possible.
      */
-    fun select(snapshot: LensCharacteristicsSnapshot): HighSpeedSelection? =
-        candidates(snapshot).maxWithOrNull(
+    fun select(
+        snapshot: LensCharacteristicsSnapshot,
+        quality: com.vayunmathur.camera.domain.VideoQualityTier = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+        preferredCaptureFps: Int? = null,
+    ): HighSpeedSelection? {
+        val usable = candidates(snapshot)
+        val cap = if (quality == com.vayunmathur.camera.domain.VideoQualityTier.FHD) {
+            MAX_CAPTURE_FPS_FHD
+        } else {
+            MAX_CAPTURE_FPS
+        }
+        val tierMatched = usable.filter { it.size.width == quality.width && it.size.height == quality.height }
+        val preferred = preferredCaptureFps?.let { wanted ->
+            tierMatched.filter { it.captureFps == wanted }
+        }.orEmpty()
+        val stable = usable.filter { it.captureFps <= cap }
+        val pool = preferred
+            .ifEmpty { tierMatched.filter { it.captureFps <= cap } }
+            .ifEmpty { tierMatched }
+            .ifEmpty { stable }
+            .ifEmpty { usable }
+        return pool.maxWithOrNull(
             compareBy({ it.captureFps }, { it.size.area }, { it.size.width }, { it.size.height }),
         )
+    }
+
+    /**
+     * A constrained high-speed session opens the physical camera that serves it: a logical
+     * multi-camera rejects the session with `ERROR_CAMERA_DEVICE` on the Motorola HAL. Among the
+     * logical camera's physical sub-cameras, the one with the largest active array that advertises
+     * constrained high-speed is the main 1x sensor; a non-logical camera opens itself.
+     */
+    fun resolveHighSpeedCameraId(
+        logical: LensCharacteristicsSnapshot,
+        physicalSnapshot: (String) -> LensCharacteristicsSnapshot?,
+    ): String {
+        if (!logical.isLogicalMultiCamera) return logical.cameraId
+        return logical.physicalCameraIds
+            .mapNotNull(physicalSnapshot)
+            .filter {
+                it.supportsConstrainedHighSpeedVideo &&
+                    it.lensFacing == logical.lensFacing &&
+                    it.highSpeedVideoSizes.isNotEmpty()
+            }
+            .maxByOrNull { it.activeArrayWidth.toLong() * it.activeArrayHeight }
+            ?.cameraId
+            ?: logical.cameraId
+    }
 
     /** Resolves the pinned `TEMPLATE_RECORD` fields for [selection]. */
     fun resolveRequest(selection: HighSpeedSelection): ResolvedHighSpeedParams =

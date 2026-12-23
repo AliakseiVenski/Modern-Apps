@@ -11,6 +11,15 @@ import kotlinx.coroutines.launch
  * are unchanged.
  */
 
+/** Which per-mode open-gate entry applies in [mode] (non-video modes edit Video's). */
+internal fun openGateOwnerMode(mode: CameraMode): CameraMode =
+    if (mode == CameraMode.CINEMATIC || mode == CameraMode.TIMELAPSE) mode else CameraMode.VIDEO
+
+/** Publishes the current mode's open-gate value for the settings UI and recording plan. */
+internal fun CameraViewModel.syncOpenGateForMode() {
+    openGateMutable.value = openGateByModeMutable.value[openGateOwnerMode(cameraModeMutable.value)] ?: false
+}
+
 fun CameraViewModel.switchCameraMode(newMode: CameraMode) {
     // Mid-recording mode switches rebind the session, whose teardown stops the
     // active recording. Unlike the persisted bind-time settings they cannot be
@@ -38,6 +47,7 @@ fun CameraViewModel.switchCameraMode(newMode: CameraMode) {
         forceBackLens()
     }
     cameraModeMutable.value = newMode
+    syncOpenGateForMode()
     if (!newMode.isBackCameraOnly()) {
         viewModelScope.launch { ds.setString("camera_last_mode", newMode.name) }
     }

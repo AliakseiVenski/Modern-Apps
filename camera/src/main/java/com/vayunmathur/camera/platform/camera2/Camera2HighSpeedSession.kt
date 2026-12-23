@@ -41,6 +41,10 @@ class Camera2HighSpeedSession(
     private var device: DeviceHandle? = null
     private var captureSession: CaptureSessionHandle? = null
     private var selection: HighSpeedSelection? = null
+    private var encoderSurface: Surface? = null
+    private var previewSurface: Surface? = null
+    private var repeatingTargets: List<Surface> = emptyList()
+    private var tapRegion: MeteringRegion? = null
 
     // Reopen serialization, mirroring Camera2Session: a device close only
     // completes at its real onClosed, so an open in that window is parked.
@@ -53,30 +57,42 @@ class Camera2HighSpeedSession(
         val cameraId: String,
         val encoderSurface: Surface,
         val previewSurface: Surface,
+        val selection: HighSpeedSelection?,
     )
 
     /**
      * Opens [cameraId] for slo-mo: [encoderSurface] receives the HFR frames
-     * for the codec, [previewSurface] the viewfinder. The operating point
-     * is re-selected from the snapshot here (never trusted from the
-     * caller); when the lens offers no honest point, [Listener.onError]
-     * fires and the device is never opened.
+     * for the codec, [previewSurface] the viewfinder. [selection] is the
+     * operating point the caller planned for the chosen quality; when null
+     * the session re-selects its default point from the snapshot. When the
+     * lens offers no honest point, [Listener.onError] fires and the device
+     * is never opened.
      */
-    fun open(cameraId: String, encoderSurface: Surface, previewSurface: Surface) {
+    fun open(
+        cameraId: String,
+        encoderSurface: Surface,
+        previewSurface: Surface,
+        plannedSelection: HighSpeedSelection? = null,
+    ) {
         executor.execute {
             if (awaitingDeviceClosedGeneration != null) {
-                pendingOpen = PendingOpen(cameraId, encoderSurface, previewSurface)
+                pendingOpen = PendingOpen(cameraId, encoderSurface, previewSurface, plannedSelection)
                 return@execute
             }
-            openOnExecutor(cameraId, encoderSurface, previewSurface)
+            openOnExecutor(cameraId, encoderSurface, previewSurface, plannedSelection)
         }
     }
 
     /** The [open] body; must run on the executor thread (or a device callback on it). */
-    private fun openOnExecutor(cameraId: String, encoderSurface: Surface, previewSurface: Surface) {
+    private fun openOnExecutor(
+        cameraId: String,
+        encoderSurface: Surface,
+        previewSurface: Surface,
+        plannedSelection: HighSpeedSelection?,
+    ) {
             if (stateMachine.state == SessionState.ERROR) teardownNow()
             if (stateMachine.state != SessionState.CLOSED) return
-            val selected = HighSpeedPlanner.select(snapshot)
+            val selected = plannedSelection ?: HighSpeedPlanner.select(snapshot)
             if (selected == null) {
                 reportError("no constrained high-speed slo-mo point for camera $cameraId")
                 return
@@ -107,12 +123,59 @@ class Camera2HighSpeedSession(
      * surfaces are never closed here; [close] remains the teardown.
      * A no-op unless streaming.
      */
+    /**
+     * Adds the encoder surface to the high-speed repeating burst. Idle
+     * requests target the preview only: an idle encoder surface fills its
+     * buffer queue and stalls the HAL, freezing the viewfinder.
+     */
+    fun startRecording() {
+        executor.execute {
+            if (stateMachine.state != SessionState.STREAMING) return@execute
+            val encoder = encoderSurface ?: return@execute
+            val preview = previewSurface ?: return@execute
+            issueRepeatingRequest(listOf(preview, encoder))
+        }
+    }
+
     fun stopRecording(eosSignal: () -> Unit) {
         executor.execute {
             if (stateMachine.state != SessionState.STREAMING) return@execute
             runCatching { captureSession?.stopRepeating() }
                 .onFailure { reportError("stopRepeating failed: ${it.message}") }
             eosSignal()
+        }
+    }
+
+    /**
+     * Slo-mo tap-to-focus: re-issues the high-speed burst with weighted AF/AE
+     * regions at the tapped point (continuous AF then converges on that
+     * region). High-speed sessions accept no standalone capture, so no AF
+     * trigger is fired.
+     */
+    fun tapToFocus(tapX: Float, tapY: Float, mirrored: Boolean = false) {
+        executor.execute {
+            if (stateMachine.state != SessionState.STREAMING) return@execute
+            val activeArray = SensorRect.ofSize(snapshot.activeArrayWidth, snapshot.activeArrayHeight)
+            if (activeArray.width <= 0 || activeArray.height <= 0) return@execute
+            tapRegion = MeteringTransform.meteringRegionForTap(
+                tapX = tapX,
+                tapY = tapY,
+                activeArray = activeArray,
+                cropRegion = activeArray,
+                sensorOrientationDegrees = snapshot.sensorOrientationDegrees,
+                displayRotationDegrees = 0,
+                mirrored = mirrored,
+            )
+            issueRepeatingRequest(repeatingTargets)
+        }
+    }
+
+    /** Clears a tap's metering regions, back to stock zero-weight full-frame metering. */
+    fun clearMetering() {
+        executor.execute {
+            if (tapRegion == null) return@execute
+            tapRegion = null
+            issueRepeatingRequest(repeatingTargets)
         }
     }
 
@@ -133,6 +196,10 @@ class Camera2HighSpeedSession(
         val gen = stateMachine.beginTeardown()
         runCatching { captureSession?.close() }
         captureSession = null
+        encoderSurface = null
+        previewSurface = null
+        repeatingTargets = emptyList()
+        tapRegion = null
         val closingDevice = device
         if (closingDevice != null) {
             awaitingDeviceClosedGeneration =
@@ -159,7 +226,7 @@ class Camera2HighSpeedSession(
         if (transition(SessionEvent.CONFIGURE_REQUESTED) !is TransitionResult.Applied) return
         runCatching {
             opened.createConstrainedHighSpeedCaptureSession(
-                listOf(encoderSurface, previewSurface),
+                listOf(previewSurface, encoderSurface),
                 SessionCallbackImpl(gen, encoderSurface, previewSurface),
             )
         }.onFailure {
@@ -169,13 +236,24 @@ class Camera2HighSpeedSession(
         }
     }
 
-    private fun issueRepeatingRequest(encoderSurface: Surface, previewSurface: Surface) {
+    private fun issueRepeatingRequest(targets: List<Surface>) {
         val session = captureSession ?: return
         val selected = selection ?: return
         if (stateMachine.state != SessionState.STREAMING) return
-        val params = HighSpeedPlanner.resolveRequest(selected)
+        if (targets.isEmpty()) return
+        val base = HighSpeedPlanner.resolveRequest(selected)
+        val region = tapRegion
+        val params = if (region != null) {
+            base.copy(
+                afRegions = if (snapshot.maxAfRegions > 0) listOf(region) else emptyList(),
+                aeRegions = if (snapshot.maxAeRegions > 0) listOf(region) else emptyList(),
+            )
+        } else {
+            base
+        }
+        repeatingTargets = targets
         runCatching {
-            session.setRepeatingHighSpeed(params, listOf(encoderSurface, previewSurface))
+            session.setRepeatingHighSpeed(params, targets)
         }.onFailure { reportError("setRepeatingHighSpeed failed: ${it.message}") }
     }
 
@@ -214,6 +292,8 @@ class Camera2HighSpeedSession(
                 return
             }
             this@Camera2HighSpeedSession.device = device
+            this@Camera2HighSpeedSession.encoderSurface = encoderSurface
+            this@Camera2HighSpeedSession.previewSurface = previewSurface
             configureSession(device, gen, encoderSurface, previewSurface)
         }
 
@@ -224,7 +304,9 @@ class Camera2HighSpeedSession(
                 val pending = pendingOpen
                 pendingOpen = null
                 if (pending != null && stateMachine.state == SessionState.CLOSED) {
-                    openOnExecutor(pending.cameraId, pending.encoderSurface, pending.previewSurface)
+                    openOnExecutor(
+                        pending.cameraId, pending.encoderSurface, pending.previewSurface, pending.selection,
+                    )
                 }
                 return
             }
@@ -261,7 +343,7 @@ class Camera2HighSpeedSession(
                 return
             }
             captureSession = session
-            issueRepeatingRequest(encoderSurface, previewSurface)
+            issueRepeatingRequest(listOf(previewSurface))
             selection?.let { listener?.onStreaming(it) }
         }
 

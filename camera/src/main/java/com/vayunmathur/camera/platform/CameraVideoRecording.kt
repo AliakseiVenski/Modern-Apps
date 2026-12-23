@@ -64,9 +64,8 @@ private fun CameraViewModel.startSloMoRecordingRouted() {
     }
 }
 
-/** Shutter/video countdown tick and timelapse speed-up factor. */
+/** Shutter/video countdown tick. */
 private const val COUNTDOWN_TICK_MS = 1000L
-private const val TIMELAPSE_SPEED_FACTOR = 8f
 
 /** Settle pause between teardown and rebind for an adaptive-bitrate record press. */
 private const val ADAPTIVE_REBIND_SETTLE_MS = 40L
@@ -134,6 +133,7 @@ internal fun CameraViewModel.startRecording() {
     val decision = plan.decision
     lastAdaptiveBitrateDecision = decision
     boundVideoBitrateBps = decision.bitrateBps
+    plannedVideoBitrateBps = decision.bitrateBps
     if (decision.forcedReduction) {
         // The one user-visible adaptive note, and only for a forced cut:
         // scene-only savings stay silent by design.
@@ -382,7 +382,7 @@ internal fun CameraViewModel.onCamera2RecordingFinalized(outcome: VideoRecording
     viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
         if (!cacheFile.exists()) return@launch
         val fileToSave = if (recordingMode == CameraMode.TIMELAPSE) {
-            remuxTimelapse(cacheFile, timestamp)
+            remuxTimelapse(cacheFile, timestamp, timelapseSpeedMutable.value)
         } else {
             cacheFile
         }
@@ -424,10 +424,10 @@ private fun recordingPrefix(recordingMode: CameraMode): String {
 /** (Removed: the CameraX finalize handler; Camera2 finalize is [onCamera2RecordingFinalized].) */
 
 /** Speeds the timelapse cache file up; falls back to the raw file on remux failure. */
-internal fun remuxTimelapse(cacheFile: java.io.File, timestamp: String): java.io.File {
+internal fun remuxTimelapse(cacheFile: java.io.File, timestamp: String, speed: Int = 10): java.io.File {
     val processed = java.io.File(cacheFile.parent, "TL_$timestamp.mp4")
     return try {
-        VideoProcessor.adjustSpeed(cacheFile, processed, TIMELAPSE_SPEED_FACTOR)
+        VideoProcessor.adjustSpeed(cacheFile, processed, speed.toFloat())
         // Only trade the raw recording for the remux once the output is
         // known-good; a missing/empty output keeps the raw file.
         if (!processed.exists() || processed.length() == 0L) {

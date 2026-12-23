@@ -182,28 +182,27 @@ object SloMoStretchMath {
 
     /**
      * True when the read-back proves slow playback: effective rate
-     * within tolerance of [playbackFps] AND PTS span at least ~80% of
-     * the expected stretched span (encoders drop edge frames, so the
-     * span is allowed some slack, never a realtime span).
+     * within tolerance of [playbackFps] AND the PTS span at least twice
+     * the wall duration. HFR capture can fall below its nominal rate in
+     * low light, so the span is compared to realtime rather than to the
+     * nominal capture rate.
      */
     fun isStretched(
         frameCount: Int,
         firstPtsUs: Long,
         lastPtsUs: Long,
         playbackFps: Int,
-        captureFps: Int,
         wallDurationMs: Long,
     ): Boolean {
         if (frameCount < 2 || wallDurationMs <= 0 || playbackFps <= 0) return false
         val fps = effectiveFps(frameCount, firstPtsUs, lastPtsUs)
         if (kotlin.math.abs(fps - playbackFps) > playbackFps * FPS_TOLERANCE) return false
-        val expectedSpanUs = wallDurationMs * 1000.0 * captureFps / playbackFps
         val spanUs = (lastPtsUs - firstPtsUs).toDouble()
-        return spanUs >= expectedSpanUs * SPAN_MIN_FRACTION
+        return spanUs >= wallDurationMs * 1000.0 * MIN_SLOWDOWN_FACTOR
     }
 
     private const val FPS_TOLERANCE = 0.15
-    private const val SPAN_MIN_FRACTION = 0.8
+    private const val MIN_SLOWDOWN_FACTOR = 2.0
 }
 
 /**

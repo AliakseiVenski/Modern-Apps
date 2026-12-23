@@ -94,7 +94,9 @@ internal fun CameraBottomControls(
     }
 
     val recordingActive = state.isRecording || state.camera2Recording
-    val quickSettingsAvailable = cameraMode == CameraMode.VIDEO && !recordingActive
+    val quickSettingsAvailable =
+        (cameraMode == CameraMode.VIDEO || cameraMode == CameraMode.SLOW_MO ||
+            cameraMode == CameraMode.TIMELAPSE) && !recordingActive
 
     // Never side-by-side on rotation: shutter, then modes, stacked below the
     // preview at every device rotation.

@@ -61,15 +61,20 @@ internal fun HorizontalSettingSlider(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            modifier = Modifier
-                .size(32.dp)
-                .background(
-                    if (activeWhen(value)) Color(0xFF3C3C3C) else Color.Transparent,
-                    CircleShape
-                ),
+            modifier = Modifier.width(40.dp),
             contentAlignment = Alignment.Center
         ) {
-            icon(Modifier.size(20.dp), Color.White)
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .background(
+                        if (activeWhen(value)) Color(0xFF3C3C3C) else Color.Transparent,
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                icon(Modifier.size(20.dp), Color.White)
+            }
         }
         Slider(
             value = value,

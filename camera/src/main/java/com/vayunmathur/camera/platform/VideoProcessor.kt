@@ -1,72 +1,190 @@
 package com.vayunmathur.camera.platform
 
 import android.media.MediaCodec
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
 import com.vayunmathur.library.log.Log
 import java.io.File
-import java.nio.ByteBuffer
 
 /** Offline video post-processing helpers, such as timelapse speed adjustment. */
 object VideoProcessor {
     /** Sample buffer size (2MB); no-video-track sentinel. */
     private const val SAMPLE_BUFFER_BYTES = 2 * 1024 * 1024
     private const val NO_TRACK = -1
+    private const val TIMELAPSE_OUTPUT_FPS = 30
+    private const val DEQUEUE_TIMEOUT_US = 10_000L
 
+    /**
+     * Speeds a recording up by [speedFactor] into a normal 30 fps video:
+     * keeps every `speedFactor`-th decoded frame and re-encodes on the GPU,
+     * so the output timeline stays at 30 fps instead of packing hundreds of
+     * frames into one second (players show those as a slideshow).
+     */
     fun adjustSpeed(inputFile: File, outputFile: File, speedFactor: Float) {
+        val speed = speedFactor.toInt().coerceAtLeast(1)
         val rotation = readRotation(inputFile)
-
         val extractor = MediaExtractor()
+        var decoder: MediaCodec? = null
+        var encoder: MediaCodec? = null
         var muxer: MediaMuxer? = null
         try {
             extractor.setDataSource(inputFile.path)
-
-            muxer = MediaMuxer(outputFile.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-            muxer.setOrientationHint(rotation)
-
-            val videoTrackIndex = findVideoTrack(extractor, muxer)
-            // No video track (audio-only input): clean up the half-created muxer and the empty
-            // output, then fail so the caller falls back to the raw recording instead of
-            // saving a 0-byte file.
-            if (videoTrackIndex == NO_TRACK) {
-                releaseQuietly(extractor, muxer, outputFile)
+            val videoTrack = findVideoTrack(extractor)
+            if (videoTrack == NO_TRACK) {
                 throw java.io.IOException("Timelapse input has no video track")
             }
-
-            extractor.selectTrack(videoTrackIndex)
-            muxer.start()
-            val trackFormat = extractor.getTrackFormat(videoTrackIndex)
-            val maxInputSize = if (trackFormat.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
-                trackFormat.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
+            extractor.selectTrack(videoTrack)
+            val trackFormat = extractor.getTrackFormat(videoTrack)
+            val mime = trackFormat.getString(MediaFormat.KEY_MIME)
+                ?: throw java.io.IOException("Timelapse input track has no mime")
+            val width = trackFormat.getInteger(MediaFormat.KEY_WIDTH)
+            val height = trackFormat.getInteger(MediaFormat.KEY_HEIGHT)
+            val sourceBitrate = if (trackFormat.containsKey(MediaFormat.KEY_BIT_RATE)) {
+                trackFormat.getInteger(MediaFormat.KEY_BIT_RATE)
             } else {
                 0
             }
-            remuxAtSpeed(extractor, muxer, speedFactor, sampleBufferSize(maxInputSize))
+            val bitrate = sourceBitrate.takeIf { it > 0 }
+                ?: maxOf(8_000_000, width * height * 2)
 
-            // A failed stop() means the moov atom was never written and the
-            // output is unplayable. Swallowing it (the old behaviour) saved
-            // that corrupt file while the caller deleted the good raw
-            // recording, so surface it as a failure and drop the output.
+            val enc = MediaCodec.createEncoderByType(mime).apply {
+                val format = MediaFormat.createVideoFormat(mime, width, height).apply {
+                    setInteger(
+                        MediaFormat.KEY_COLOR_FORMAT,
+                        MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface,
+                    )
+                    setInteger(MediaFormat.KEY_BIT_RATE, bitrate)
+                    setInteger(MediaFormat.KEY_FRAME_RATE, TIMELAPSE_OUTPUT_FPS)
+                    setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+                }
+                configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            }
+            encoder = enc
+            val surface = enc.createInputSurface()
+            enc.start()
+
+            val dec = MediaCodec.createDecoderByType(mime).apply {
+                configure(trackFormat, surface, null, 0)
+                start()
+            }
+            decoder = dec
+
+            val out = MediaMuxer(outputFile.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4).apply {
+                setOrientationHint(rotation)
+            }
+            muxer = out
+            transcode(extractor, dec, enc, out, speed)
             try {
-                muxer.stop()
+                out.stop()
             } catch (e: IllegalStateException) {
                 deleteQuietly(outputFile)
                 throw java.io.IOException("Failed to finalize timelapse output", e)
             }
         } finally {
-            if (muxer != null) {
-                try {
-                    muxer.release()
-                } catch (e: IllegalStateException) {
-                    Log.debug(TAG, "muxer.release failed", e)
+            decoder?.let { codec ->
+                try { codec.stop() } catch (e: IllegalStateException) { Log.debug(TAG, "decoder.stop failed", e) }
+                try { codec.release() } catch (e: IllegalStateException) { Log.debug(TAG, "decoder.release failed", e) }
+            }
+            encoder?.let { codec ->
+                try { codec.stop() } catch (e: IllegalStateException) { Log.debug(TAG, "encoder.stop failed", e) }
+                try { codec.release() } catch (e: IllegalStateException) { Log.debug(TAG, "encoder.release failed", e) }
+            }
+            muxer?.let { m ->
+                try { m.release() } catch (e: IllegalStateException) { Log.debug(TAG, "muxer.release failed", e) }
+            }
+            try { extractor.release() } catch (e: IllegalStateException) { Log.debug(TAG, "extractor.release failed", e) }
+        }
+    }
+
+    private fun transcode(
+        extractor: MediaExtractor,
+        decoder: MediaCodec,
+        encoder: MediaCodec,
+        muxer: MediaMuxer,
+        speed: Int,
+    ) {
+        val decoderInfo = MediaCodec.BufferInfo()
+        val encoderInfo = MediaCodec.BufferInfo()
+        var inputDone = false
+        var decoderDone = false
+        var encoderDone = false
+        var inputFrames = 0L
+        var outputFrames = 0L
+        var muxerTrack = -1
+        var muxerStarted = false
+        while (!encoderDone) {
+            if (!inputDone) {
+                val inIndex = decoder.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
+                if (inIndex >= 0) {
+                    val input = decoder.getInputBuffer(inIndex)
+                    if (input == null) {
+                        decoder.queueInputBuffer(inIndex, 0, 0, 0, 0)
+                    } else {
+                        val size = extractor.readSampleData(input, 0)
+                        if (size < 0) {
+                            decoder.queueInputBuffer(
+                                inIndex, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM,
+                            )
+                            inputDone = true
+                        } else {
+                            decoder.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
+                            extractor.advance()
+                        }
+                    }
                 }
             }
-            try {
-                extractor.release()
-            } catch (e: IllegalStateException) {
-                Log.debug(TAG, "extractor.release failed", e)
+            if (!decoderDone) {
+                val outIndex = decoder.dequeueOutputBuffer(decoderInfo, DEQUEUE_TIMEOUT_US)
+                if (outIndex >= 0) {
+                    val eos = decoderInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    if (eos) {
+                        decoder.releaseOutputBuffer(outIndex, false)
+                        decoderDone = true
+                        encoder.signalEndOfInputStream()
+                    } else {
+                        val keep = inputFrames % speed == 0L
+                        inputFrames++
+                        if (keep) {
+                            val ptsUs = outputFrames * 1_000_000L / TIMELAPSE_OUTPUT_FPS
+                            outputFrames++
+                            decoder.releaseOutputBuffer(outIndex, ptsUs * 1_000L)
+                        } else {
+                            decoder.releaseOutputBuffer(outIndex, false)
+                        }
+                    }
+                }
+            }
+            while (true) {
+                val outIndex = encoder.dequeueOutputBuffer(encoderInfo, 0)
+                if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    if (!muxerStarted) {
+                        muxerTrack = muxer.addTrack(encoder.outputFormat)
+                        muxer.start()
+                        muxerStarted = true
+                    }
+                } else if (outIndex >= 0) {
+                    if (encoderInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0) {
+                        encoderInfo.size = 0
+                    }
+                    if (encoderInfo.size > 0 && muxerStarted) {
+                        val buffer = encoder.getOutputBuffer(outIndex)
+                        if (buffer != null) {
+                            buffer.position(encoderInfo.offset)
+                            buffer.limit(encoderInfo.offset + encoderInfo.size)
+                            muxer.writeSampleData(muxerTrack, buffer, encoderInfo)
+                        }
+                    }
+                    encoder.releaseOutputBuffer(outIndex, false)
+                    if (encoderInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                        encoderDone = true
+                        break
+                    }
+                } else {
+                    break
+                }
             }
         }
     }
@@ -95,32 +213,14 @@ object VideoProcessor {
         }
     }
 
-    /** Adds the first video track to the muxer; NO_TRACK when there is none. */
-    private fun findVideoTrack(extractor: MediaExtractor, muxer: MediaMuxer): Int {
+    /** Finds the first video track without adding it to a muxer; NO_TRACK when absent. */
+    private fun findVideoTrack(extractor: MediaExtractor): Int {
         for (i in 0 until extractor.trackCount) {
             val format = extractor.getTrackFormat(i)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: ""
-            if (mime.startsWith("video/")) {
-                muxer.addTrack(format)
-                return i
-            }
+            if (mime.startsWith("video/")) return i
         }
         return NO_TRACK
-    }
-
-    /** Releases a half-created session and deletes the empty output. */
-    private fun releaseQuietly(extractor: MediaExtractor, muxer: MediaMuxer?, outputFile: File) {
-        try {
-            extractor.release()
-        } catch (e: IllegalStateException) {
-            Log.debug(TAG, "extractor.release failed", e)
-        }
-        try {
-            muxer?.release()
-        } catch (e: IllegalStateException) {
-            Log.debug(TAG, "muxer.release failed", e)
-        }
-        deleteQuietly(outputFile)
     }
 
     private fun deleteQuietly(file: File) {
@@ -133,66 +233,14 @@ object VideoProcessor {
 
     private const val TAG = "VideoProcessor"
 
-    /**
-     * Copies video samples while remapping timestamps.
-     *
-     * newPts = (pts / totalDuration) * (totalDuration / speedFactor) == pts / speedFactor,
-     * so timestamps can be remapped per-sample without buffering the whole stream.
-     */
-    private fun remuxAtSpeed(
-        extractor: MediaExtractor,
-        muxer: MediaMuxer,
-        speedFactor: Float,
-        bufferBytes: Int
-    ) {
-        val buffer = ByteBuffer.allocate(bufferBytes)
-        val info = MediaCodec.BufferInfo()
-        val muxerTrackIndex = 0
-        while (true) {
-            val size = extractor.readSampleData(buffer, 0)
-            if (size < 0) break
-            writeSample(extractor, muxer, muxerTrackIndex, buffer, info, size, speedFactor)
-            extractor.advance()
-        }
-    }
-
     /** Presentation timestamp after the speed remap (pts / speedFactor). Pure for unit tests. */
     internal fun remappedPtsUs(sampleTimeUs: Long, speedFactor: Float): Long =
         (sampleTimeUs.toDouble() / speedFactor).toLong()
 
     /**
      * Sample buffer size: the fixed floor, grown to the encoder's declared
-     * max input size when larger. A sample bigger than the buffer makes
-     * readSampleData fail with an unchecked exception instead of returning
-     * a truncated sample, which previously escaped the caller's
-     * IOException/IllegalStateException fallback and lost the recording.
+     * max input size when larger.
      */
     internal fun sampleBufferSize(maxInputSize: Int): Int =
         maxOf(SAMPLE_BUFFER_BYTES, maxInputSize)
-
-    /** Writes one sample with its remapped presentation timestamp. */
-    private fun writeSample(
-        extractor: MediaExtractor,
-        muxer: MediaMuxer,
-        trackIndex: Int,
-        buffer: ByteBuffer,
-        info: MediaCodec.BufferInfo,
-        size: Int,
-        speedFactor: Float
-    ) {
-        info.offset = 0
-        info.size = size
-        info.flags = sampleFlags(extractor)
-        info.presentationTimeUs = remappedPtsUs(extractor.sampleTime, speedFactor)
-        muxer.writeSampleData(trackIndex, buffer, info)
-    }
-
-    /** Key-frame flag when the sample is a sync sample, else 0. */
-    private fun sampleFlags(extractor: MediaExtractor): Int {
-        return if (extractor.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) {
-            MediaCodec.BUFFER_FLAG_KEY_FRAME
-        } else {
-            0
-        }
-    }
 }

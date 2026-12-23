@@ -173,7 +173,25 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
     /** Resolution the user picked; recording falls back down the ladder when the lens cannot stream it. */
     internal val videoResolutionMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
     val videoResolution = videoResolutionMutable.asStateFlow()
+    /** Resolution the Slo-Mo quick settings pick drives the high-speed operating point. */
+    internal val sloMoQualityMutable = MutableStateFlow(com.vayunmathur.camera.domain.VideoQualityTier.UHD)
+    val sloMoQuality = sloMoQualityMutable.asStateFlow()
+    /** FHD slo-mo capture rate the user picked (120 or 240); 4K is always 120. */
+    internal val sloMoFhdFpsMutable = MutableStateFlow(240)
+    val sloMoFhdFps = sloMoFhdFpsMutable.asStateFlow()
+    /** Timelapse playback speed multiplier (5, 10, 30 or 50). */
+    internal val timelapseSpeedMutable = MutableStateFlow(10)
+    val timelapseSpeed = timelapseSpeedMutable.asStateFlow()
+    /** Encoder codec the live slo-mo session actually selected (null outside Slo-Mo). */
+    internal val sloMoEncoderCodecMutable = MutableStateFlow<VideoCodec?>(null)
     /** Record the full sensor aspect at the chosen resolution instead of 16:9. */
+    internal val openGateByModeMutable = MutableStateFlow(
+        mapOf(
+            CameraMode.VIDEO to false,
+            CameraMode.CINEMATIC to true,
+            CameraMode.TIMELAPSE to true,
+        )
+    )
     internal val openGateMutable = MutableStateFlow(false)
     val openGate = openGateMutable.asStateFlow()
     /** Resolved video record dimensions for the current lens/settings (drives viewfinder aspect). */
@@ -489,6 +507,7 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
         videoResultOutputUri = outputUri
         onVideoCaptureResult = onResult
         cameraModeMutable.value = CameraMode.VIDEO
+        syncOpenGateForMode()
     }
     internal val panoramaEngine = PanoramaEngine(app)
     // Guards panorama stitching so a second stop request can't start a concurrent stitch.
@@ -601,6 +620,8 @@ class CameraViewModel(internal val app: Application) : AndroidViewModel(app) {
         com.vayunmathur.camera.domain.AdaptiveBitrateDecision? = null
     /** Bitrate the bound Recorder was actually built with; null outside a video session. */
     internal var boundVideoBitrateBps: Int? = null
+    /** Bitrate the current video settings resolve to while idle (debug overlay). */
+    @Volatile internal var plannedVideoBitrateBps: Int? = null
     /** Ladder tier the bound video session resolved to. */
     internal var boundVideoQualityTier: com.vayunmathur.camera.domain.VideoQualityTier? = null
     /** True while a record press is rebinding the video session for a new bitrate. */

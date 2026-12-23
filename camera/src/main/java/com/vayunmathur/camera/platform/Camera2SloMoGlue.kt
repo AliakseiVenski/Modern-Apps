@@ -43,18 +43,49 @@ import kotlinx.coroutines.withContext
 private const val SLOMO_ENCODER_MIME = MediaFormat.MIMETYPE_VIDEO_AVC
 
 /**
+ * Encoder mime for slo-mo, following the main Video codec setting (same
+ * AV1/HEVC availability gates as [resolveVideoPlan]). Falls back to AVC when
+ * the chosen encoder cannot take the selected size at the capture rate.
+ */
+internal fun resolveSloMoMime(
+    selected: VideoCodec,
+    selection: HighSpeedSelection,
+): String {
+    val preferred = when {
+        selected == VideoCodec.AV1 && CodecSupport.isHardwareAv1EncoderAvailable ->
+            MediaFormat.MIMETYPE_VIDEO_AV1
+        selected != VideoCodec.AVC && CodecSupport.isHevcEncoderAvailable ->
+            MediaFormat.MIMETYPE_VIDEO_HEVC
+        else -> MediaFormat.MIMETYPE_VIDEO_AVC
+    }
+    val supported = CodecSupport.supportsVideoFrameRate(
+        preferred, selection.size.width, selection.size.height, selection.captureFps,
+    )
+    return if (supported) preferred else SLOMO_ENCODER_MIME
+}
+
+/** The [VideoCodec] enum matching an encoder mime. */
+internal fun videoCodecForMime(mime: String): VideoCodec = when (mime) {
+    MediaFormat.MIMETYPE_VIDEO_HEVC -> VideoCodec.HEVC
+    MediaFormat.MIMETYPE_VIDEO_AV1 -> VideoCodec.AV1
+    else -> VideoCodec.AVC
+}
+
+/**
  * The recording configuration for [selection]: its size, playback rate
  * as the encoder frame rate, and capture rate as `KEY_CAPTURE_RATE`.
  * No-audio (CameraX slo-mo's contract, piece 5). Building this config
  * does not route any recording.
  */
-internal fun HighSpeedSelection.toCustomRecordingConfig(): CustomRecordingConfig =
+internal fun HighSpeedSelection.toCustomRecordingConfig(
+    videoMime: String = SLOMO_ENCODER_MIME,
+): CustomRecordingConfig =
     CustomRecordingConfig(
         width = size.width,
         height = size.height,
         fps = playbackFps,
         captureFps = captureFps,
-        videoMime = SLOMO_ENCODER_MIME,
+        videoMime = videoMime,
         audioEnabled = false,
     )
 
@@ -99,13 +130,16 @@ internal fun CameraViewModel.camera2SloMoDecision(
 }
 
 /**
- * True when some AVC encoder can run at [selection]'s capture rate at its
- * size — the encoder-at-HFR half of the Phase-5 decision. Bitrate is not
- * probed here (the Phase-1 controller owns it); size + frame rate are.
+ * True when some encoder for [mime] can run at [selection]'s capture rate
+ * at its size — the encoder-at-HFR half of the Phase-5 decision. Bitrate is
+ * not probed here (the Phase-1 controller owns it); size + frame rate are.
  */
-internal fun encoderSupportsSloMoCaptureRate(selection: HighSpeedSelection): Boolean =
+internal fun encoderSupportsSloMoCaptureRate(
+    selection: HighSpeedSelection,
+    mime: String = SLOMO_ENCODER_MIME,
+): Boolean =
     CodecSupport.supportsVideoFrameRate(
-        SLOMO_ENCODER_MIME,
+        mime,
         selection.size.width,
         selection.size.height,
         selection.captureFps,
@@ -136,7 +170,7 @@ internal fun CameraViewModel.evaluateCamera2SloMoDecision() {
         camera2SloMoDecision(
             facade,
             encoderSupportsCaptureRate = selection?.let {
-                encoderSupportsSloMoCaptureRate(it)
+                encoderSupportsSloMoCaptureRate(it, resolveSloMoMime(videoCodecMutable.value, it))
             } ?: false,
         )
     } catch (e: IllegalStateException) {
@@ -225,7 +259,17 @@ internal fun CameraViewModel.startCamera2SloMoRecording() {
         } else {
             null
         }
-        val selection = facade?.let { HighSpeedPlanner.select(it.snapshot) }
+        val selection = facade?.let {
+            HighSpeedPlanner.select(
+                it.snapshot,
+                sloMoQualityMutable.value,
+                if (sloMoQualityMutable.value == com.vayunmathur.camera.domain.VideoQualityTier.FHD) {
+                    sloMoFhdFpsMutable.value
+                } else {
+                    120
+                },
+            )
+        }
         // Rotation for this recording, from the probed lens + the
         // physical display rotation at the record press.
         facade?.snapshot?.let { snapshot ->
@@ -233,7 +277,9 @@ internal fun CameraViewModel.startCamera2SloMoRecording() {
                 captureRotationDegrees(snapshot.sensorOrientationDegrees, snapshot.lensFacing)
             )
         }
-        if (selection == null || !encoderSupportsSloMoCaptureRate(selection)) {
+        if (selection == null ||
+            !encoderSupportsSloMoCaptureRate(selection, resolveSloMoMime(videoCodecMutable.value, selection))
+        ) {
             Log.error("SloMo", "No encoder supports the slo-mo capture rate; recording not started")
             com.vayunmathur.library.util.AppMessages.show(
                 app.getString(com.vayunmathur.camera.R.string.camera_recording_failed)

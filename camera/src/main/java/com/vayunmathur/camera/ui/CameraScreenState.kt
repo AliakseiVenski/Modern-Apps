@@ -39,6 +39,13 @@ internal class CameraScreenState(
     val qrResult: String?,
     val aspectRatio: AspectRatioOption,
     val videoResolution: com.vayunmathur.camera.domain.VideoQualityTier = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+    val sloMoQuality: com.vayunmathur.camera.domain.VideoQualityTier = com.vayunmathur.camera.domain.VideoQualityTier.UHD,
+    /** Manual bitrate for [sloMoQuality]'s tier, or null while Auto. */
+    val sloMoManualBitrateMbps: Int? = null,
+    /** Saved FHD slo-mo capture rate (120 or 240); 4K always runs 120. */
+    val sloMoFhdFps: Int = 240,
+    /** Timelapse playback speed multiplier (5, 10, 30 or 50). */
+    val timelapseSpeed: Int = 10,
     val videoRecordSize: com.vayunmathur.camera.platform.camera2.FrameSize =
         com.vayunmathur.camera.platform.camera2.FrameSize(
             com.vayunmathur.camera.domain.VideoQualityTier.UHD.width,
@@ -116,6 +123,8 @@ internal class CameraScreenState(
 
     val isPhotoType get() = cameraMode in listOf(CameraMode.PHOTO, CameraMode.PORTRAIT, CameraMode.PANORAMA, CameraMode.PHOTOSPHERE)
     val isSloMo get() = cameraMode == CameraMode.SLOW_MO
+    val sloMoFps get() =
+        if (sloMoQuality == com.vayunmathur.camera.domain.VideoQualityTier.FHD) sloMoFhdFps else 120
     val isBackCameraOnly get() = cameraMode.isBackCameraOnly()
     val isVideoType get() = cameraMode == CameraMode.VIDEO || cameraMode == CameraMode.TIMELAPSE || cameraMode == CameraMode.CINEMATIC
     val isPanoType get() = cameraMode == CameraMode.PANORAMA || cameraMode == CameraMode.PHOTOSPHERE
@@ -229,6 +238,7 @@ internal class CameraScreenState(
         // Video frames are the resolved recording size's portrait ratio (16:9 by default, or the
         // open-gate sensor aspect when that setting is on).
         isVideoType -> videoRecordSize.height.toFloat() / videoRecordSize.width
+        isSloMo -> 9f / 16f
         else -> 3f / 4f
     }
 

@@ -27,6 +27,10 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val torchEnabled by viewModel.torchEnabled.collectAsState()
     val videoCodec by viewModel.videoCodec.collectAsState()
     val videoResolution by viewModel.videoResolution.collectAsState()
+    val sloMoQuality by viewModel.sloMoQuality.collectAsState()
+    val sloMoFhdFps by viewModel.sloMoFhdFps.collectAsState()
+    val timelapseSpeed by viewModel.timelapseSpeed.collectAsState()
+    val manualVideoBitrate by viewModel.manualVideoBitrate.collectAsState()
     val videoRecordSize by viewModel.videoRecordSize.collectAsState()
     val videoFrameRate by viewModel.videoFrameRate.collectAsState()
     val constantFps by viewModel.constantFps.collectAsState()
@@ -96,7 +100,7 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
     val deviceRotationState = rememberSaveable { mutableIntStateOf(0) }
 
     return remember(
-        cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, videoRecordSize, videoFrameRate, constantFps, awbLock, constantFpsStabilization, audioInputDevice, mirrorFront, isRecording, recordingDuration,
+        cameraMode, lensFacing, selectedLens, availableLenses, hasFlashUnit, flashMode, torchEnabled, videoCodec, videoResolution, sloMoQuality, sloMoFhdFps, timelapseSpeed, manualVideoBitrate, videoRecordSize, videoFrameRate, constantFps, awbLock, constantFpsStabilization, audioInputDevice, mirrorFront, isRecording, recordingDuration,
         timerCountdown, qrResult, aspectRatio, zoomRatio, timerDuration,
         isCapturing, burstActive, burstCount, focusLocked, recordingPaused, micMuted,
         videoSnapshotSupported, lastCaptureUri, gridEnabled, levelEnabled, roll,
@@ -120,6 +124,10 @@ internal fun rememberCameraScreenState(viewModel: CameraViewModel): CameraScreen
             torchEnabled = torchEnabled,
             videoCodec = videoCodec,
             videoResolution = videoResolution,
+            sloMoQuality = sloMoQuality,
+            sloMoManualBitrateMbps = manualVideoBitrate[sloMoQuality],
+            sloMoFhdFps = sloMoFhdFps,
+            timelapseSpeed = timelapseSpeed,
             videoRecordSize = videoRecordSize,
             videoFrameRate = videoFrameRate,
             constantFps = constantFps,

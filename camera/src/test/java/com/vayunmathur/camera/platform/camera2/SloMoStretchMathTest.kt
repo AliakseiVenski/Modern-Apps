@@ -17,7 +17,7 @@ class SloMoStretchMathTest {
         assertTrue(
             SloMoStretchMath.isStretched(
                 frameCount = frames, firstPtsUs = 0L, lastPtsUs = lastPtsUs,
-                playbackFps = 30, captureFps = 240, wallDurationMs = 3_000L,
+                playbackFps = 30, wallDurationMs = 3_000L,
             ),
         )
     }
@@ -31,7 +31,7 @@ class SloMoStretchMathTest {
         assertFalse(
             SloMoStretchMath.isStretched(
                 frameCount = frames, firstPtsUs = 0L, lastPtsUs = lastPtsUs,
-                playbackFps = 30, captureFps = 240, wallDurationMs = 3_000L,
+                playbackFps = 30, wallDurationMs = 3_000L,
             ),
         )
     }
@@ -42,7 +42,7 @@ class SloMoStretchMathTest {
         assertTrue(
             SloMoStretchMath.isStretched(
                 frameCount = 600, firstPtsUs = 0L, lastPtsUs = 20_000_000L,
-                playbackFps = 30, captureFps = 240, wallDurationMs = 3_000L,
+                playbackFps = 30, wallDurationMs = 3_000L,
             ),
         )
     }
@@ -57,10 +57,10 @@ class SloMoStretchMathTest {
 
     @Test fun degenerateInputsNeverStretched() {
         assertFalse(
-            SloMoStretchMath.isStretched(1, 0L, 0L, 30, 240, 3_000L),
+            SloMoStretchMath.isStretched(1, 0L, 0L, 30, 3_000L),
         )
         assertFalse(
-            SloMoStretchMath.isStretched(100, 0L, 3_000_000L, 30, 240, 0L),
+            SloMoStretchMath.isStretched(100, 0L, 3_000_000L, 30, 0L),
         )
         assertEquals(0.0, SloMoStretchMath.effectiveFps(1, 0L, 0L), 0.0)
     }

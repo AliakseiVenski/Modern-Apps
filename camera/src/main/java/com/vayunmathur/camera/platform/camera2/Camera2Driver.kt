@@ -293,6 +293,35 @@ internal fun CaptureRequest.Builder.applyHighSpeedParams(
     // Exact fixed range: no AE wandering to a lower rate mid-recording.
     set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, params.aeTargetFpsRange)
     set(CaptureRequest.FLASH_MODE, params.flashMode)
+    // Stock slo-mo clears the template's full-sensor AE/AF regions and enables
+    // face detection for the template's FACE_PRIORITY scene mode; without it
+    // contrast AF hunts across the whole frame. A tapped point sends explicit
+    // weighted regions instead and lets contrast AF work on that region.
+    val noRegion = arrayOf(MeteringRectangle(android.graphics.Rect(), 0))
+    if (params.afRegions.isNotEmpty()) {
+        set(
+            CaptureRequest.CONTROL_AF_REGIONS,
+            params.afRegions.map { it.toMeteringRectangle() }.toTypedArray(),
+        )
+    } else {
+        set(CaptureRequest.CONTROL_AF_REGIONS, noRegion)
+    }
+    if (params.aeRegions.isNotEmpty()) {
+        set(
+            CaptureRequest.CONTROL_AE_REGIONS,
+            params.aeRegions.map { it.toMeteringRectangle() }.toTypedArray(),
+        )
+    } else {
+        set(CaptureRequest.CONTROL_AE_REGIONS, noRegion)
+    }
+    set(
+        CaptureRequest.STATISTICS_FACE_DETECT_MODE,
+        if (params.afRegions.isNotEmpty() || params.aeRegions.isNotEmpty()) {
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_OFF
+        } else {
+            CameraMetadata.STATISTICS_FACE_DETECT_MODE_FULL
+        },
+    )
 }
 /** Extracts the pure metadata shape from a completed capture result. */
 internal fun TotalCaptureResult.toRawStillMetadata(): RawStillMetadata = RawStillMetadata(
@@ -689,10 +718,20 @@ private class AndroidCaptureSessionHandle(
             ?: throw IllegalStateException("not a constrained high-speed session")
         val builder = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD)
         builder.applyHighSpeedParams(params, targets)
+        SlomoVendorKeys.applyTo(builder)
         // High-speed sessions only accept requests batched via the
         // high-speed request list, issued as a repeating burst.
         val requests = highSpeed.createHighSpeedRequestList(builder.build())
-        highSpeed.setRepeatingBurst(requests, null, handler)
+        val captureCallback = object : CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureCompleted(
+                session: CameraCaptureSession,
+                request: CaptureRequest,
+                result: TotalCaptureResult,
+            ) {
+                CameraPreviewTap.listener?.onCaptureCompleted(session, request, result)
+            }
+        }
+        highSpeed.setRepeatingBurst(requests, captureCallback, handler)
     }
     override fun captureStill(
         params: ResolvedStillParams,
