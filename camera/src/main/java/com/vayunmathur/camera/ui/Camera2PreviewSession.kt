@@ -53,7 +53,7 @@ internal class Camera2PreviewSession(
         private set
 
     @Volatile
-    private var closed = false
+    internal var closed = false
 
     /** Invoked (on the session executor) when a pre-streaming failure should rebuild degraded. */
     @Volatile
@@ -71,8 +71,12 @@ internal class Camera2PreviewSession(
     /** One rebuild at a time: a dying session reports several errors for one failure. */
     private val rebuildInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
+    /** One auto-reconnect at a time after a device-level error (HAL crash / provider restart). */
+    internal val reconnectPending = java.util.concurrent.atomic.AtomicBoolean(false)
+    internal val reconnectAttempts = java.util.concurrent.atomic.AtomicInteger(0)
+
     @Volatile
-    private var lastError: String? = null
+    internal var lastError: String? = null
 
     private var facadeSnapshot: com.vayunmathur.camera.platform.camera2.LensCharacteristicsSnapshot? = null
 
@@ -142,10 +146,10 @@ internal class Camera2PreviewSession(
         bridge.setPreviewStream(selected, snapshot.sensorOrientationDegrees, lensFacing)
     }
 
-    private val errorGate = OnceErrorReporter(onError)
+    internal val errorGate = OnceErrorReporter(onError)
 
     @Volatile
-    private var pendingInitError: String? = null
+    internal var pendingInitError: String? = null
 
     /**
      * Resolves the Camera2 id from [lensFacing] over `CameraManager` and
@@ -238,6 +242,8 @@ internal class Camera2PreviewSession(
             listener = object : Camera2Session.Listener {
                 override fun onStreaming(previewSize: com.vayunmathur.camera.platform.camera2.FrameSize) {
                     streamed = true
+                    reconnectAttempts.set(0)
+                    reconnectPending.set(false)
                     reconfiguring.value = false
                     // Re-assert the streamed size: same size as pinned, so
                     // this only (re)applies the transform for it.
@@ -259,9 +265,12 @@ internal class Camera2PreviewSession(
                     val isDeviceLevelError =
                         message.contains("camera open error") ||
                         message.contains("openCamera failed") ||
+                        message.contains("camera disconnected") ||
                         message.contains("CAMERA_DISABLED")
                     if (isDeviceLevelError) {
-                        errorGate.report(message)
+                        if (!closed && reconnectPending.compareAndSet(false, true)) {
+                            scheduleReconnect()
+                        }
                     } else if (!closed && profileIndex < MAX_PROFILE_INDEX &&
                         rebuildInFlight.compareAndSet(false, true)
                     ) {
@@ -323,17 +332,6 @@ internal class Camera2PreviewSession(
         }
         return built
     }
-
-    /** Delivers a recorded init failure to onError, at most once. */
-    fun deliverPendingError() {
-        val message = pendingInitError ?: return
-        pendingInitError = null
-        Log.status("Camera2Preview", message)
-        errorGate.report(message)
-    }
-
-    /** True after [close]; pending rebuilds must not run. */
-    fun isClosedForRebuild(): Boolean = closed
 
     fun close() {
         closed = true
