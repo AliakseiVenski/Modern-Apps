@@ -52,4 +52,18 @@ class PreviewSurfaceBridgeTest {
 
         verify(texture, times(2)).setDefaultBufferSize(1920, 1080)
     }
+
+    @Test fun sizeChangeRepinsRetainedTextureForTheSameStream() {
+        val bridge = PreviewSurfaceBridge { }
+        val texture = mock(SurfaceTexture::class.java)
+        val stream = FrameSize(1920, 1080)
+
+        bridge.onSurfaceTextureAvailable(texture, 100, 100)
+        bridge.setPreviewStream(stream, 90, null)
+        // Rotation/resize on the retained texture changes the view geometry
+        // while the selected stream size stays the same.
+        bridge.onSurfaceTextureSizeChanged(texture, 200, 100)
+
+        verify(texture, times(2)).setDefaultBufferSize(1920, 1080)
+    }
 }

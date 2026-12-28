@@ -63,7 +63,9 @@ fun CameraViewModel.applyManualControls() {
     // shutter is capped at 1/30s with a compensating ISO boost, keeping
     // the viewfinder smooth; stills resolve the same state through
     // StillCapturePlanner (manual wins over AE/flash modes there).
-    val split = currentExposureSplit()
+    // Manual shutter/ISO are a PHOTO-only pane: clear them from the live
+    // request in other modes so photo settings do not leak into video.
+    val split = if (cameraModeMutable.value == CameraMode.PHOTO) currentExposureSplit() else null
     session.setManualExposure(split?.previewNanos, split?.previewIso)
     session.setPostProcessing(
         noiseReductionEnabledMutable.value,

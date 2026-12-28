@@ -107,11 +107,13 @@ fun CameraVideoSettings(
                 }
             }
         }
+        val openGateEnabled = !constantFps && videoFrameRate != 60
         SettingsToggleRow(
             title = stringResource(R.string.settings_open_gate_ratio),
             description = stringResource(R.string.settings_open_gate_ratio_description),
-            checked = openGate,
+            checked = openGate && openGateEnabled,
             onCheckedChange = onOpenGateChange,
+            enabled = openGateEnabled,
         )
         SettingsItem(title = stringResource(R.string.settings_video_bitrate)) {
             val stops = ManualVideoBitrate.stopCount(videoResolution)

@@ -48,6 +48,7 @@ fun CameraViewModel.switchCameraMode(newMode: CameraMode) {
     }
     cameraModeMutable.value = newMode
     syncOpenGateForMode()
+    applyManualControls()
     if (!newMode.isBackCameraOnly()) {
         viewModelScope.launch { ds.setString("camera_last_mode", newMode.name) }
     }

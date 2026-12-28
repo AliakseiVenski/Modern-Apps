@@ -86,10 +86,11 @@ fun CameraViewModel.teardownSession() {
     // nightModeActive mid-swap and thrash the session. Explicit resets live in
     // switchCameraMode / flipCamera instead.
     //
-    // Manual shutter/ISO are likewise NOT reset: applyManualControls()
-    // pushes them onto the live Camera2 session and readManualControlRanges()
-    // re-asserts them after a rebind. Resetting silently wiped the user's pro
-    // settings on every mode switch.
+    // Manual shutter/ISO values are likewise NOT reset: applyManualControls()
+    // pushes them onto the live Camera2 session only in PHOTO mode and clears
+    // them in other modes (video drops photo-only exposure), and
+    // readManualControlRanges() re-asserts them after a rebind. Resetting
+    // silently wiped the user's pro settings on every mode switch.
     clearMotionFrames()
     Log.dev("CameraSessions", "teardownSession() #${sessionTeardownCount}")
 }

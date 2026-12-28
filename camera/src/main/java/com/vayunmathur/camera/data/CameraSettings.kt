@@ -295,6 +295,7 @@ fun CameraViewModel.setDebugOverlayEnabled(enabled: Boolean) {
 fun CameraViewModel.setVideoFrameRate(fps: Int) {
     videoFrameRateMutable.value = fps
     viewModelScope.launch { ds.setString("camera_video_fps", fps.toString()) }
+    clearOpenGateIfForbidden()
 }
 
 fun CameraViewModel.setCustomZoomStops(stops: List<Float>) {
@@ -307,6 +308,7 @@ fun CameraViewModel.setCustomZoomStops(stops: List<Float>) {
 fun CameraViewModel.setConstantFps(enabled: Boolean) {
     constantFpsMutable.value = enabled
     viewModelScope.launch { ds.setString("camera_constant_fps", enabled.toString()) }
+    clearOpenGateIfForbidden()
 }
 
 fun CameraViewModel.setAwbLock(enabled: Boolean) {
@@ -347,7 +349,15 @@ fun CameraViewModel.setTimelapseSpeed(speed: Int) {
     viewModelScope.launch { ds.setString("camera_timelapse_speed", clamped.toString()) }
 }
 
+private fun CameraViewModel.openGateForbidden(): Boolean =
+    constantFpsMutable.value || videoFrameRateMutable.value == 60
+
+internal fun CameraViewModel.clearOpenGateIfForbidden() {
+    if (openGateForbidden() && openGateMutable.value) setOpenGate(false)
+}
+
 fun CameraViewModel.setOpenGate(enabled: Boolean) {
+    if (enabled && openGateForbidden()) return
     val owner = com.vayunmathur.camera.platform.openGateOwnerMode(cameraModeMutable.value)
     openGateByModeMutable.value = openGateByModeMutable.value + (owner to enabled)
     openGateMutable.value = enabled

@@ -40,8 +40,10 @@ private fun Camera2PreviewSession.reopenAfterFailure() {
     }
     // Allow the next error callback to schedule a further attempt before issuing the open.
     reconnectPending.set(false)
+    val size = FrameSize(state.width, state.height)
+    pinPreviewStream(size)
     live.close()
-    live.open(cameraId, surface, FrameSize(state.width, state.height))
+    live.open(cameraId, surface, size)
 }
 
 /** Delivers a recorded init failure to onError, at most once. */

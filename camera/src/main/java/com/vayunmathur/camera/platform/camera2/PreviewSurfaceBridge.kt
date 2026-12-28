@@ -96,10 +96,6 @@ class PreviewSurfaceBridge(
         streamSize = stream
         this.sensorOrientationDegrees = sensorOrientationDegrees
         this.lensFacing = lensFacing
-        // Always re-pin: TextureView silently resets a retained texture's buffer
-        // to the view size (layer recreate on resume, onSizeChanged), so a
-        // remembered pin no longer proves the texture still has it.
-        setDefaultBufferSize(stream.width, stream.height)
         applyPreviewTransform()
     }
 
@@ -117,6 +113,10 @@ class PreviewSurfaceBridge(
             return
         }
         val stream = streamSize ?: return
+        // Always re-pin: TextureView silently resets a retained texture's buffer
+        // to the view size (layer recreate on resume, onSizeChanged, layout), so
+        // a remembered pin no longer proves the texture still has it.
+        setDefaultBufferSize(stream.width, stream.height)
         if (target.width <= 0 || target.height <= 0) return
         val displayRotationDegrees = this.displayRotationDegrees
         val affine = PreviewTransform.compute(
