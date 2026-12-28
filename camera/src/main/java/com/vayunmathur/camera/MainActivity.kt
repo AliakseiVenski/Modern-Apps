@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
 import android.view.KeyEvent
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -106,6 +107,11 @@ class MainActivity : MaActivity() {
             }
             CameraLaunchRequest.SecureCamera -> {
                 secureMode = true
+                onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() {
+                        finishAndRemoveTask()
+                    }
+                })
             }
             CameraLaunchRequest.Normal -> Unit
         }
